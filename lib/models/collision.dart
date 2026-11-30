@@ -31,7 +31,7 @@ const electricShapes = {'socket', 'socket_double', 'socket_high', 'switch', 'tv_
 const surfaceShapes = {'table', 'table_round', 'dresser', 'tv_stand', 'kitchen', 'island', 'vanity', 'shelf', 'bench'};
 
 /// Zidna dekoracija i elementi na zidu (ogledala, slike, zavjese, gornji elementi, napa).
-const wallDecorShapes = {'mirror', 'mirror_cabinet', 'wall_art', 'wall_shelf', 'curtain', 'curtain_sheer', 'wall_clock', 'wall_cabinet', 'hood'};
+const wallDecorShapes = {'mirror', 'mirror_round', 'mirror_cabinet', 'wall_art', 'wall_shelf', 'curtain', 'curtain_sheer', 'wall_clock', 'wall_cabinet', 'hood'};
 
 /// Sitni predmeti koji stoje na stolu, komodi ili radnoj ploči.
 const topShapes = {'table_lamp', 'vase', 'decor_set', 'small_appliances'};

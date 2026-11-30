@@ -95,6 +95,7 @@ const shapeIcons = <String, IconData>{
   'box': Icons.inventory_2_outlined,
   'mirror': Icons.crop_portrait,
   'mirror_floor': Icons.crop_portrait,
+  'mirror_round': Icons.circle_outlined,
   'mirror_cabinet': Icons.medical_services_outlined,
   'wall_art': Icons.image_outlined,
   'wall_shelf': Icons.shelves,

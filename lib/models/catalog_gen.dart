@@ -359,7 +359,7 @@ const families = <Family>[
 
   // ---------------------------------------------------------------- dekoracija
   Family(id: 'ogledalo', name: 'Zidno ogledalo', category: catDecor, shape: 'mirror', sizes: [(0.5, 0.03, 0.7), (0.6, 0.03, 0.9), (0.8, 0.03, 1.2), (1.0, 0.03, 0.6)], price: 45, colors: _frame, styled: false),
-  Family(id: 'ogledalo_okruglo', name: 'Okruglo zidno ogledalo', category: catDecor, shape: 'mirror', sizes: [(0.5, 0.03, 0.5), (0.7, 0.03, 0.7), (0.9, 0.03, 0.9)], price: 55, colors: _frame, styled: false),
+  Family(id: 'ogledalo_okruglo', name: 'Okruglo zidno ogledalo', category: catDecor, shape: 'mirror_round', sizes: [(0.5, 0.03, 0.5), (0.7, 0.03, 0.7), (0.9, 0.03, 0.9)], price: 55, colors: _frame, styled: false),
   Family(id: 'ogledalo_podno', name: 'Podno ogledalo', category: catDecor, shape: 'mirror_floor', sizes: [(0.5, 0.35, 1.6), (0.7, 0.4, 1.8), (0.9, 0.45, 2.0)], price: 90, colors: _frame, styled: false),
   Family(id: 'slika', name: 'Uokvirena slika', category: catDecor, shape: 'wall_art', sizes: [(0.4, 0.03, 0.5), (0.5, 0.03, 0.7), (0.7, 0.03, 1.0), (1.0, 0.03, 0.7), (1.4, 0.04, 0.9)], price: 35, colors: _art, styled: false),
   Family(id: 'slike_niz', name: 'Galerija slika (3 okvira)', category: catDecor, shape: 'wall_art', sizes: [(1.2, 0.03, 0.5), (1.6, 0.03, 0.6), (2.0, 0.03, 0.7)], price: 75, colors: _art, styled: false),

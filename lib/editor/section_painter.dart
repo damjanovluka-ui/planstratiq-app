@@ -204,6 +204,7 @@ SectionGeometry buildSection(Plan plan, SectionLine sec, RoofShape? roof, {doubl
           'wall_shelf' => 1.35,
           'wall_clock' => 1.9 - h / 2,
           'wall_art' => 1.5 - h / 2,
+          'mirror_round' => math.max(1.0, 1.55 - h / 2),
           _ => math.max(0.95, 1.55 - h / 2),
         };
       }

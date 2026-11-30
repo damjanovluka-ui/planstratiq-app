@@ -1840,6 +1840,7 @@ class ItemSymbols {
         }
       // ---------------------------------------------------------------- dekoracija i dodatna oprema
       case 'mirror':
+      case 'mirror_round':
       case 'wall_art':
       case 'wall_clock':
       case 'wall_shelf':

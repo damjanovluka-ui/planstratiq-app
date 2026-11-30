@@ -74,7 +74,7 @@ const SURFACES = new Set(['table', 'table_round', 'dresser', 'tv_stand', 'kitche
 // sitni predmeti koji stoje na stolu/komodi/radnoj ploči
 const ON_TOP = new Set(['table_lamp', 'vase', 'decor_set', 'small_appliances']);
 // zidna dekoracija i elementi na zidu (ne smetaju hodanju)
-const WALL_DECOR = new Set(['mirror', 'mirror_cabinet', 'wall_art', 'wall_shelf', 'curtain', 'curtain_sheer', 'wall_clock', 'wall_cabinet', 'hood']);
+const WALL_DECOR = new Set(['mirror', 'mirror_round', 'mirror_cabinet', 'wall_art', 'wall_shelf', 'curtain', 'curtain_sheer', 'wall_clock', 'wall_cabinet', 'hood']);
 const BALCONY = new Set(['balcony', 'balcony_rail', 'balcony_wall']);
 function inPolygon(x, y, poly) {
   let c = false;
@@ -1730,6 +1730,14 @@ function buildItem(it, g, loader) {
       break;
     }
     // ---------------------------------------------------------------- dekoracija (zidna: stražnja strana -z uz zid)
+    case 'mirror_round': {
+      const yc = Math.max(1.0 + H / 2, 1.55);
+      const fr = cyl(W / 2, W / 2, Math.max(0.02, D * 0.6), 0, yc, 0, color, 48, metal);
+      fr.rotation.x = Math.PI / 2;
+      const gl = cyl(W / 2 - Math.min(0.03, W * 0.05), W / 2 - Math.min(0.03, W * 0.05), 0.006, 0, yc, D * 0.3 + 0.002, 0xdde8ea, 48, { roughness: 0.04, metalness: 0.92 });
+      gl.rotation.x = Math.PI / 2;
+      break;
+    }
     case 'mirror':
     case 'mirror_cabinet': {
       const cab = it.shape === 'mirror_cabinet';
