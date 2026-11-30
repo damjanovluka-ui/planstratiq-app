@@ -660,7 +660,10 @@ class _EditorPageState extends State<EditorPage> {
         Positioned(left: 12, bottom: 12, child: _ZoomControls(editorKey: editorKey, zoom: zoom, c: c)),
         Positioned(bottom: 64, left: 72, right: 12, child: Center(child: _ToolHint(c: c))),
         if (c.plan.isEmpty && c.plan.image == null && c.tool == Tool.select)
-          Positioned.fill(child: Center(child: _EmptyState(onAction: _emptyAction))),
+          Positioned.fill(
+              child: Padding(
+                  padding: EdgeInsets.only(left: _narrow ? 60 : 0, right: _narrow ? 4 : 0),
+                  child: Center(child: _EmptyState(onAction: _emptyAction)))),
       ]);
 
   Widget _inspector() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
