@@ -765,6 +765,21 @@ class PlanEditorState extends State<PlanEditor> {
         return KeyEventResult.handled;
       }
     }
+    if (!ctrl && c.selection.kind == SelKind.none) {
+      // bez odabira strelice pomiču pogled po nacrtu (Shift = dalje)
+      final d = shift ? 240.0 : 80.0;
+      final move = switch (k) {
+        LogicalKeyboardKey.arrowLeft => Offset(d, 0),
+        LogicalKeyboardKey.arrowRight => Offset(-d, 0),
+        LogicalKeyboardKey.arrowUp => Offset(0, d),
+        LogicalKeyboardKey.arrowDown => Offset(0, -d),
+        _ => null,
+      };
+      if (move != null) {
+        setState(() => pan += move);
+        return KeyEventResult.handled;
+      }
+    }
     if (!ctrl) {
       final t = switch (k) {
         LogicalKeyboardKey.keyV => Tool.select,

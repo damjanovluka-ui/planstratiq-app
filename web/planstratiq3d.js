@@ -1824,9 +1824,13 @@ class Engine {
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.08;
     this.orbit.maxPolarAngle = Math.PI / 2.05;
-    this.orbit.minDistance = 1.5;
-    this.orbit.maxDistance = 220;
+    this.orbit.minDistance = 0.6;
+    this.orbit.maxDistance = 260;
     this.orbit.screenSpacePanning = false;
+    // zoom ide prema mjestu ispod miša (ne uvijek u središte), pa se slobodno „putuje” po cijeloj okolini
+    this.orbit.zoomToCursor = true;
+    this.orbit.zoomSpeed = 1.2;
+    this.orbit.panSpeed = 1.1;
 
     this.fpv = new PointerLockControls(this.camera, r.domElement);
     this.fpv.addEventListener('lock', () => this._updateHint());
@@ -1876,6 +1880,16 @@ class Engine {
       const code = codeOf(e);
       const fp = this.mode === 'walk' && (this.fpv.isLocked || (this.kbd && moveKeys.has(code) && !e.ctrlKey && !e.metaKey));
       const tp = this.mode === 'third' && this.kbd && moveKeys.has(code) && !e.ctrlKey && !e.metaKey;
+      // izvana: W A S D (i strelice kad ništa nije odabrano) pomiču pogled po terenu
+      const panKeys = this.selection.kind ? ['KeyW', 'KeyA', 'KeyS', 'KeyD'] : ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+      const op = this.mode === 'orbit' && this.kbd && panKeys.includes(code) && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (op) {
+        this.keys.add(code);
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
       if ((fp || (this.mode === 'third' && this.kbd)) && (code === 'KeyE' || e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey) {
         if (!e.repeat) this._interact();
         e.preventDefault();
@@ -1890,7 +1904,10 @@ class Engine {
         e.stopImmediatePropagation();
       }
     }, true);
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => { this.keys.clear(); this._shift = false; });
+    const trackShift = (e) => { this._shift = e.shiftKey; };
+    window.addEventListener('keydown', trackShift);
+    window.addEventListener('keyup', trackShift);
     document.addEventListener('pointerdown', (e) => {
       if (e.target !== this.renderer.domElement) { this.kbd = false; this.keys.clear(); }
     }, true);
@@ -2341,7 +2358,7 @@ class Engine {
     if (this.mode === 'orbit') {
       text = touch
         ? 'Jedan prst okreće pogled, dva prsta pomiču i zumiraju. Dodirni objekt za odabir.'
-        : 'Povuci za okretanje, desni klik za pomak, kotačić za zoom. Klikni objekt za odabir, pa ga povuci.';
+        : 'Povuci za okretanje, desni klik ili Shift + povuci za pomak, kotačić zumira prema mišu, W A S D za kretanje. Klikni objekt za odabir.';
     } else if (this.mode === 'third') {
       text = touch
         ? (this.touch.move || this.touch.look ? '' : 'Lijevi palac za hodanje, desni za okretanje kamere.')
@@ -4139,9 +4156,57 @@ class Engine {
     return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.fy), p) ? p : null;
   }
 
+  /// W A S D / strelice u pogledu izvana: pomak po terenu u smjeru gledanja (Shift = brže).
+  _orbitKeys(dt) {
+    if (!this.keys.size) return;
+    const k = this.keys;
+    const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const sd = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    if (!f && !sd) return;
+    const fwd = new THREE.Vector3();
+    this.camera.getWorldDirection(fwd);
+    fwd.y = 0;
+    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+    fwd.normalize();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const dist = this.camera.position.distanceTo(this.orbit.target);
+    const speed = clamp(dist * 0.9, 3, 60) * (this._shift ? 2.5 : 1);
+    const mv = fwd.multiplyScalar(f).add(right.multiplyScalar(sd)).normalize().multiplyScalar(speed * dt);
+    this.camera.position.add(mv);
+    this.orbit.target.add(mv);
+  }
+
+  /// Pogled izvana ostaje u okolini (±200 m) i iznad tla.
+  _clampOrbit() {
+    const t = this.orbit.target;
+    const cx = clamp(t.x, -200, 200), cz = clamp(t.z, -200, 200), cy = clamp(t.y, -6, 40);
+    if (cx !== t.x || cz !== t.z || cy !== t.y) {
+      const d = new THREE.Vector3(cx - t.x, cy - t.y, cz - t.z);
+      t.add(d);
+      this.camera.position.add(d);
+    }
+    const minY = (this.fy || 0) + 0.25;
+    if (this.camera.position.y < minY) this.camera.position.y = minY;
+  }
+
   _bindPointer() {
     const el = this.renderer.domElement;
     el.addEventListener('wheel', (e) => {
+      if (this.mode === 'orbit' && this.orbit.enabled && e.deltaY < 0) {
+        // kad je kamera već uz točku, kotačić je nosi dalje naprijed (prema mišu) umjesto da zapne
+        const dist = this.camera.position.distanceTo(this.orbit.target);
+        if (dist < this.orbit.minDistance * 1.6) {
+          const r = el.getBoundingClientRect();
+          const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+          this.raycaster.setFromCamera(ndc, this.camera);
+          const dir = this.raycaster.ray.direction.clone();
+          const step = 0.9 * Math.min(3, Math.abs(e.deltaY) / 100);
+          this.camera.position.addScaledVector(dir, step);
+          this.orbit.target.addScaledVector(dir, step);
+          this._clampOrbit();
+        }
+        return;
+      }
       if (this.mode !== 'third') return;
       e.preventDefault();
       this.tp.dist = clamp(this.tp.dist * Math.exp(e.deltaY / 600), 1.4, 12);
@@ -4735,7 +4800,9 @@ class Engine {
       this.indoor.intensity = 2.2 * (1 - 0.75 * nn);
       this.ambient.intensity = 0.55 * (1 - 0.7 * nn);
     } else {
+      this._orbitKeys(dt);
       this.orbit.update();
+      this._clampOrbit();
       this.indoor.intensity = 0;
       this.ambient.intensity = 0;
     }
@@ -4753,7 +4820,7 @@ const engine = new Engine();
 const prev = window.Planstratiq3D || {};
 const api = {
   ready: true,
-  wantsKeys: () => !!(engine && ((engine.mode === 'third' && engine.kbd) || (engine.mode === 'walk' && engine.fpv && (engine.fpv.isLocked || engine.kbd)))),
+  wantsKeys: () => !!(engine && ((engine.mode === 'orbit' && engine.kbd && engine.keys.size > 0) || (engine.mode === 'third' && engine.kbd) || (engine.mode === 'walk' && engine.fpv && (engine.fpv.isLocked || engine.kbd)))),
   mount: (el) => engine.mount(el),
   setPlan: (json) => engine.setPlan(json),
   setMode: (mode) => engine.setMode(mode),
