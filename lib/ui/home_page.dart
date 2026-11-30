@@ -54,6 +54,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   @override
   void dispose() {
     _draw.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -149,34 +150,60 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     return '${t.day}. ${t.month}. ${t.year}.';
   }
 
+  // ------------------------------------------------------------ pretraga
+  final _search = TextEditingController();
+  String _query = '';
+  String _sort = 'recent';
+  final _templatesKey = GlobalKey();
+
+  List<ProjectMeta> get _visible {
+    final q = _query.trim().toLowerCase();
+    final l = [for (final p in projects) if (q.isEmpty || p.name.toLowerCase().contains(q)) p];
+    switch (_sort) {
+      case 'name':
+        l.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      case 'area':
+        l.sort((a, b) => b.area.compareTo(a.area));
+      default:
+        l.sort((a, b) => b.updated.compareTo(a.updated));
+    }
+    return l;
+  }
+
+  void _scrollToTemplates() {
+    final ctx = _templatesKey.currentContext;
+    if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.of(context).size.width >= 980;
+    final w = MediaQuery.of(context).size.width;
+    final wide = w >= 980;
+    final compact = w < 600;
+    final visible = _visible;
     return Scaffold(
       backgroundColor: Pal.paper,
-      body: CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: _topBar()),
-        SliverToBoxAdapter(child: _hero(wide)),
-        SliverToBoxAdapter(child: _section('Moji projekti', projects.isEmpty ? null : '${projects.length}')),
-        if (projects.isEmpty)
-          SliverToBoxAdapter(
-            child: _constrained(Padding(
-              padding: const EdgeInsets.only(bottom: 28),
-              child: SizedBox(
-                width: double.infinity,
-                child: Text('Još nemaš projekata. Kreni od praznog papira, nacrta ili jednog od predložaka ispod.',
-                    style: AppText.ui(size: 14, color: Pal.muted)),
-              ),
-            )),
-          )
-        else
-          _grid([for (final m in projects) _projectCard(m)]),
-        SliverToBoxAdapter(child: _section('Kreni od predloška', null)),
-        _grid([
-          for (final t in templates) _templateCard(t),
-          _blankCard(),
-        ]),
-        SliverToBoxAdapter(child: _footer()),
+      body: Column(children: [
+        _topBar(compact),
+        Expanded(
+          child: CustomScrollView(slivers: [
+            SliverToBoxAdapter(child: _hero(wide, compact)),
+            SliverToBoxAdapter(child: _steps(compact)),
+            SliverToBoxAdapter(child: _projectsHeader(compact)),
+            if (projects.isEmpty)
+              SliverToBoxAdapter(child: _emptyProjects())
+            else if (visible.isEmpty)
+              SliverToBoxAdapter(child: _noResults())
+            else
+              _grid([for (final m in visible) _projectCard(m)]),
+            SliverToBoxAdapter(child: KeyedSubtree(key: _templatesKey, child: _section('Kreni od predloška', null))),
+            _grid([
+              for (final t in templates) _templateCard(t),
+              _blankCard(),
+            ]),
+            SliverToBoxAdapter(child: _footer()),
+          ]),
+        ),
       ]),
     );
   }
@@ -184,73 +211,99 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   Widget _constrained(Widget child) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: child),
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: MediaQuery.of(context).size.width < 600 ? 16 : 28), child: child),
         ),
       );
 
-  Widget _topBar() => _constrained(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Row(children: [
-          const _Logo(),
-          const Spacer(),
-          if (canInstallApp())
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: () async {
-                  final r = await installApp();
-                  if (!mounted) return;
-                  setState(() {});
-                  if (r == 'accepted') {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Planstratiq je instaliran – ikona je na radnoj površini i u izborniku Start.')));
-                  }
-                },
-                icon: const Icon(Icons.install_desktop_outlined, size: 18),
-                label: const Text('Instaliraj kao aplikaciju'),
+  Widget _topBar(bool compact) => Container(
+        decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Pal.line))),
+        child: SafeArea(
+          bottom: false,
+          child: _constrained(SizedBox(
+            height: 60,
+            child: Row(children: [
+              const _Logo(),
+              const Spacer(),
+              if (canInstallApp())
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: compact
+                      ? IconButton(tooltip: 'Instaliraj kao aplikaciju', onPressed: _install, icon: const Icon(Icons.install_desktop_outlined, size: 20))
+                      : TextButton.icon(
+                          onPressed: _install,
+                          icon: const Icon(Icons.install_desktop_outlined, size: 18),
+                          label: const Text('Instaliraj'),
+                        ),
+                ),
+              compact
+                  ? IconButton(tooltip: 'Otvori datoteku projekta', onPressed: _import, icon: const Icon(Icons.file_open_outlined, size: 20))
+                  : TextButton.icon(onPressed: _import, icon: const Icon(Icons.file_open_outlined, size: 18), label: const Text('Otvori datoteku')),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                onPressed: _newEmpty,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(compact ? 'Novi' : 'Novi projekt'),
               ),
-            ),
-          TextButton.icon(onPressed: _import, icon: const Icon(Icons.file_open_outlined, size: 18), label: const Text('Otvori datoteku projekta')),
-        ]),
-      ));
+            ]),
+          )),
+        ),
+      );
 
-  Widget _hero(bool wide) {
+  Future<void> _install() async {
+    final r = await installApp();
+    if (!mounted) return;
+    setState(() {});
+    if (r == 'accepted') {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Planstratiq je instaliran – ikona je na radnoj površini i u izborniku Start.')));
+    }
+  }
+
+  Widget _hero(bool wide, bool compact) {
     final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text('Nacrtaj dom\nprije nego ga sagradiš.',
-          style: AppText.ui(size: wide ? 52 : 36, weight: FontWeight.w800, height: 1.04, spacing: -1.2)),
-      const SizedBox(height: 18),
+          style: AppText.ui(size: wide ? 46 : (compact ? 30 : 38), weight: FontWeight.w800, height: 1.06, spacing: wide ? -1.1 : -0.7)),
+      SizedBox(height: compact ? 12 : 16),
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 470),
         child: Text(
           'Precrtaj postojeći nacrt ili crtaj od nule, pomiči zidove dok mjere ne sjednu, opremi prostorije namještajem stvarnih '
-          'dimenzija i prošeći kroz kuću u 3D-u. Radi u pregledniku, projekti ostaju na tvom računalu.',
-          style: AppText.ui(size: 16, color: Pal.inkSoft, height: 1.5),
+          'dimenzija i prošeći kroz kuću u 3D-u. Projekti ostaju na tvom računalu.',
+          style: AppText.ui(size: compact ? 14.5 : 16, color: Pal.inkSoft, height: 1.5),
         ),
       ),
-      const SizedBox(height: 26),
+      SizedBox(height: compact ? 18 : 24),
       Wrap(spacing: 10, runSpacing: 10, children: [
         FilledButton.icon(
           onPressed: _newEmpty,
           icon: const Icon(Icons.add, size: 18),
           label: const Text('Novi projekt'),
-          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 20)),
         ),
         OutlinedButton.icon(
           onPressed: _fromImage,
           icon: const Icon(Icons.upload_file_outlined, size: 18),
           label: const Text('Učitaj sliku nacrta'),
-          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16), backgroundColor: Colors.white),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 18)),
+        ),
+        TextButton.icon(
+          onPressed: _scrollToTemplates,
+          icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
+          label: const Text('Predlošci'),
+          style: TextButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 14)),
         ),
       ]),
     ]);
     final drawing = AspectRatio(
-      aspectRatio: 1.15,
+      aspectRatio: compact ? 1.35 : 1.2,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Radii.m),
           border: Border.all(color: Pal.line),
-          boxShadow: const [BoxShadow(color: Color(0x141C2226), blurRadius: 30, offset: Offset(0, 14))],
+          boxShadow: Shadows.raised,
         ),
+        clipBehavior: Clip.antiAlias,
         child: Stack(children: [
           Positioned.fill(
             child: AnimatedBuilder(
@@ -272,19 +325,191 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       ),
     );
     return _constrained(Padding(
-      padding: EdgeInsets.only(top: wide ? 36 : 16, bottom: 48),
+      padding: EdgeInsets.only(top: wide ? 44 : (compact ? 20 : 32), bottom: compact ? 28 : 40),
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(flex: 5, child: copy),
               const SizedBox(width: 48),
-              Expanded(flex: 6, child: drawing),
+              Expanded(flex: 6, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 440), child: drawing)),
             ])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [copy, const SizedBox(height: 32), drawing]),
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [copy, SizedBox(height: compact ? 24 : 32), drawing]),
     ));
   }
 
+  /// Kratki vodič: stvarni redoslijed rada u aplikaciji.
+  Widget _steps(bool compact) {
+    const items = [
+      (Icons.upload_file_outlined, 'Podloga', 'Učitaj sliku ili PDF nacrta i postavi mjerilo – ili kreni od praznog papira ili predloška.'),
+      (Icons.space_dashboard_outlined, 'Tlocrt', 'Crtaj prostorije i zidove, dodaj vrata, prozore i namještaj stvarnih mjera.'),
+      (Icons.view_in_ar_outlined, '3D i izvoz', 'Prošeći kroz kuću, promijeni materijale i izvezi PDF, sliku ili troškovnik.'),
+    ];
+    Widget step(int i) {
+      final (icon, title, text) = items[i];
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(Radii.m), border: Border.all(color: Pal.line)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: Pal.accentSoft, borderRadius: BorderRadius.circular(Radii.s)),
+            child: Icon(icon, size: 19, color: Pal.accentDeep),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${i + 1}. $title', style: AppText.ui(size: 14, weight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(text, style: AppText.ui(size: 12.5, color: Pal.muted, height: 1.4)),
+            ]),
+          ),
+        ]),
+      );
+    }
+
+    return _constrained(Padding(
+      padding: const EdgeInsets.only(bottom: 40),
+      child: LayoutBuilder(builder: (_, box) {
+        if (box.maxWidth < 760) {
+          return Column(children: [
+            for (var i = 0; i < items.length; i++) Padding(padding: const EdgeInsets.only(bottom: 10), child: step(i)),
+          ]);
+        }
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(child: step(i)),
+            ],
+          ]),
+        );
+      }),
+    ));
+  }
+
+  Widget _projectsHeader(bool compact) {
+    final title = Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+      Text('Moji projekti', style: AppText.ui(size: 20, weight: FontWeight.w700, spacing: -0.3)),
+      if (projects.isNotEmpty) ...[
+        const SizedBox(width: 8),
+        Text('${projects.length}', style: AppText.narrow(size: 16, color: Pal.muted)),
+      ],
+    ]);
+    if (projects.isEmpty) return _constrained(Padding(padding: const EdgeInsets.only(bottom: 14), child: title));
+    final search = SizedBox(
+      height: 40,
+      child: TextField(
+        controller: _search,
+        onChanged: (v) => setState(() => _query = v),
+        style: AppText.ui(size: 13.5),
+        decoration: InputDecoration(
+          hintText: 'Traži projekt po nazivu',
+          fillColor: Colors.white,
+          prefixIcon: const Icon(Icons.search, size: 18, color: Pal.muted),
+          prefixIconConstraints: const BoxConstraints(minWidth: 38),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Očisti pretragu',
+                  icon: const Icon(Icons.close, size: 16),
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _query = '';
+                  }),
+                ),
+        ),
+      ),
+    );
+    final sort = PopupMenuButton<String>(
+      tooltip: 'Poredaj',
+      initialValue: _sort,
+      onSelected: (v) => setState(() => _sort = v),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'recent', child: Text('Zadnje uređeni')),
+        PopupMenuItem(value: 'name', child: Text('Po nazivu')),
+        PopupMenuItem(value: 'area', child: Text('Po površini')),
+      ],
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Pal.line)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.sort, size: 18, color: Pal.inkSoft),
+          const SizedBox(width: 6),
+          Text({'recent': 'Zadnje uređeni', 'name': 'Po nazivu', 'area': 'Po površini'}[_sort]!,
+              style: AppText.ui(size: 13, weight: FontWeight.w600)),
+          const Icon(Icons.expand_more, size: 18, color: Pal.muted),
+        ]),
+      ),
+    );
+    return _constrained(Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: compact
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              title,
+              const SizedBox(height: 12),
+              Row(children: [Expanded(child: search), const SizedBox(width: 8), sort]),
+            ])
+          : Row(children: [
+              title,
+              const Spacer(),
+              SizedBox(width: 280, child: search),
+              const SizedBox(width: 8),
+              sort,
+            ]),
+    ));
+  }
+
+  Widget _emptyProjects() => _constrained(Padding(
+        padding: const EdgeInsets.only(bottom: 40),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(Radii.m),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Column(children: [
+            const Icon(Icons.home_work_outlined, size: 30, color: Pal.muted),
+            const SizedBox(height: 10),
+            Text('Još nemaš projekata', style: AppText.ui(size: 15, weight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Kreni od praznog papira, slike postojećeg nacrta ili jednog od predložaka ispod.',
+                textAlign: TextAlign.center, style: AppText.ui(size: 13, color: Pal.muted, height: 1.4)),
+            const SizedBox(height: 16),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(onPressed: _newEmpty, icon: const Icon(Icons.add, size: 18), label: const Text('Novi projekt')),
+              OutlinedButton.icon(onPressed: _import, icon: const Icon(Icons.file_open_outlined, size: 18), label: const Text('Otvori datoteku')),
+            ]),
+          ]),
+        ),
+      ));
+
+  Widget _noResults() => _constrained(Padding(
+        padding: const EdgeInsets.only(bottom: 40),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(Radii.m), border: Border.all(color: Pal.line)),
+          child: Column(children: [
+            const Icon(Icons.search_off, size: 26, color: Pal.muted),
+            const SizedBox(height: 8),
+            Text('Nijedan projekt ne sadrži „${_query.trim()}”', textAlign: TextAlign.center, style: AppText.ui(size: 14, weight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => setState(() {
+                _search.clear();
+                _query = '';
+              }),
+              child: const Text('Prikaži sve projekte'),
+            ),
+          ]),
+        ),
+      ));
+
   Widget _section(String title, String? count) => _constrained(Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 14),
+        padding: const EdgeInsets.only(top: 4, bottom: 16),
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Text(title, style: AppText.ui(size: 20, weight: FontWeight.w700, spacing: -0.3)),
           if (count != null) ...[
@@ -296,9 +521,9 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   Widget _grid(List<Widget> children) => SliverToBoxAdapter(
         child: _constrained(Padding(
-          padding: const EdgeInsets.only(bottom: 36),
+          padding: const EdgeInsets.only(bottom: 40),
           child: LayoutBuilder(builder: (context, box) {
-            final cols = (box.maxWidth / 270).floor().clamp(1, 4);
+            final cols = (box.maxWidth / 260).floor().clamp(1, 4);
             final w = (box.maxWidth - (cols - 1) * 16) / cols;
             return SizedBox(
               width: box.maxWidth,
@@ -309,35 +534,30 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       );
 
   Widget _card({required Widget preview, required String title, required String subtitle, required VoidCallback onTap, Widget? menu}) =>
-      Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Pal.line)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AspectRatio(
-              aspectRatio: 1.45,
-              child: Container(
-                decoration: const BoxDecoration(color: Color(0xFFF6F8F7), border: Border(bottom: BorderSide(color: Pal.lineSoft))),
-                child: preview,
+      _HoverCard(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AspectRatio(
+            aspectRatio: 1.5,
+            child: Container(
+              decoration: const BoxDecoration(color: Color(0xFFF6F8F7), border: Border(bottom: BorderSide(color: Pal.lineSoft))),
+              child: preview,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(14, 12, menu == null ? 14 : 4, 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 14.5, weight: FontWeight.w600)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 12.5, color: Pal.muted, height: 1.35)),
+                ]),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 14.5, weight: FontWeight.w600)),
-                    const SizedBox(height: 3),
-                    Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 12.5, color: Pal.muted, height: 1.35)),
-                  ]),
-                ),
-                if (menu != null) menu,
-              ]),
-            ),
-          ]),
-        ),
+              if (menu != null) menu,
+            ]),
+          ),
+        ]),
       );
 
   Widget _projectCard(ProjectMeta m) {
@@ -347,7 +567,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           ? Center(child: Text('Prazan tlocrt', style: AppText.ui(size: 12.5, color: Pal.muted)))
           : PlanPreview(plan: plan),
       title: m.name,
-      subtitle: '${m.area > 0 ? '${fmtM2(m.area)}, ' : ''}${m.rooms} ${m.rooms == 1 ? 'prostorija' : 'prostorija'}. Uređeno ${_ago(m.updated)}.',
+      subtitle: '${m.area > 0 ? '${fmtM2(m.area)} · ' : ''}${m.rooms} ${m.rooms == 1 ? 'prostorija' : 'prostorija'}\nUređeno ${_ago(m.updated)}',
       onTap: () => _open(m.id),
       menu: PopupMenuButton<String>(
         tooltip: 'Više',
@@ -360,7 +580,9 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
               _rename(m);
             case 'dup':
               store.duplicate(m.id).then((_) {
-                if (mounted) setState(_reload);
+                if (!mounted) return;
+                setState(_reload);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Napravljena je kopija projekta „${m.name}”.')));
               });
             case 'export':
               final p = store.load(m.id);
@@ -373,12 +595,17 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           }
         },
         itemBuilder: (_) => const [
-          PopupMenuItem(value: 'open', child: Text('Otvori')),
-          PopupMenuItem(value: 'rename', child: Text('Preimenuj')),
-          PopupMenuItem(value: 'dup', child: Text('Napravi kopiju')),
-          PopupMenuItem(value: 'export', child: Text('Spremi kao datoteku')),
+          PopupMenuItem(value: 'open', child: ListTile(dense: true, leading: Icon(Icons.open_in_new, size: 18), title: Text('Otvori'))),
+          PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined, size: 18), title: Text('Preimenuj'))),
+          PopupMenuItem(value: 'dup', child: ListTile(dense: true, leading: Icon(Icons.copy_outlined, size: 18), title: Text('Napravi kopiju'))),
+          PopupMenuItem(value: 'export', child: ListTile(dense: true, leading: Icon(Icons.save_alt, size: 18), title: Text('Spremi kao datoteku'))),
           PopupMenuDivider(),
-          PopupMenuItem(value: 'delete', child: Text('Obriši', style: TextStyle(color: Pal.danger))),
+          PopupMenuItem(
+              value: 'delete',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.delete_outline, size: 18, color: Pal.danger),
+                  title: Text('Obriši', style: TextStyle(color: Pal.danger)))),
         ],
       ),
     );
@@ -471,4 +698,45 @@ class _BlankPaper extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Kartica s tihim podizanjem na prelazak mišem i jasnim fokusom tipkovnice.
+class _HoverCard extends StatefulWidget {
+  const _HoverCard({required this.child, required this.onTap});
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_HoverCard> createState() => _HoverCardState();
+}
+
+class _HoverCardState extends State<_HoverCard> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _hover || _focus;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(Radii.m),
+        border: Border.all(color: _focus ? Pal.accent : (on ? const Color(0xFFBFC8C4) : Pal.line), width: _focus ? 1.5 : 1),
+        boxShadow: on ? Shadows.raised : Shadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(Radii.m),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHover: (v) => setState(() => _hover = v),
+          onFocusChange: (v) => setState(() => _focus = v),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }

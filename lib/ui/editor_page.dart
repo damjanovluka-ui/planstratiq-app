@@ -224,7 +224,36 @@ class _EditorPageState extends State<EditorPage> {
         title: const Text('Kreni od predloška'),
         content: SizedBox(
           width: 560,
-          child: Row(children: [
+          child: _narrow
+              ? SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (final t in templates)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Pal.line)),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => Navigator.pop(ctx, t),
+                            child: Row(children: [
+                              SizedBox(width: 96, height: 76, child: ColoredBox(color: const Color(0xFFF6F8F7), child: PlanPreview(plan: buildTemplatePlan(t)))),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(t.name, style: AppText.ui(size: 14, weight: FontWeight.w600)),
+                                  const SizedBox(height: 2),
+                                  Text(t.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 12, color: Pal.muted)),
+                                ]),
+                              ),
+                              const SizedBox(width: 10),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                )
+              : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final t in templates)
               Expanded(
                 child: Padding(
@@ -331,13 +360,32 @@ class _EditorPageState extends State<EditorPage> {
             borderRadius: BorderRadius.circular(6),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.plan.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 14.5, weight: FontWeight.w700)),
-                ValueListenableBuilder(
-                  valueListenable: c.saveState,
-                  builder: (_, s, __) => Text(s, style: AppText.ui(size: 11.5, color: Pal.muted)),
-                ),
-              ]),
+              child: narrow
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: Text(c.plan.name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: AppText.ui(size: 14, weight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 4),
+                      ValueListenableBuilder(
+                        valueListenable: c.saveState,
+                        builder: (_, s, __) => Tooltip(
+                          message: s,
+                          child: _saveIcon(s, 15),
+                        ),
+                      ),
+                    ])
+                  : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(c.plan.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 14.5, weight: FontWeight.w700)),
+                      ValueListenableBuilder(
+                        valueListenable: c.saveState,
+                        builder: (_, s, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+                          _saveIcon(s, 13),
+                          const SizedBox(width: 4),
+                          Text(s, maxLines: 1, style: AppText.ui(size: 11.5, color: s.startsWith('Nije') ? Pal.danger : Pal.muted)),
+                        ]),
+                      ),
+                    ]),
             ),
           ),
         ),
@@ -395,6 +443,16 @@ class _EditorPageState extends State<EditorPage> {
       ]),
     );
   }
+
+  Widget _saveIcon(String s, double size) => Icon(
+        s.startsWith('Spremljeno')
+            ? Icons.cloud_done_outlined
+            : s.startsWith('Nije')
+                ? Icons.cloud_off_outlined
+                : Icons.cloud_sync_outlined,
+        size: size,
+        color: s.startsWith('Nije') ? Pal.danger : Pal.muted,
+      );
 
   // ---------------------------------------------------------------- etaže
   Widget _levelButton(bool narrow) {
@@ -604,9 +662,9 @@ class _EditorPageState extends State<EditorPage> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Pal.lineSoft))),
           child: Row(children: [
-            _tab(0, 'Katalog'),
-            _tab(1, c.selection.kind == SelKind.none ? 'Svojstva' : 'Odabrano'),
-            _tab(2, 'Pregled i cijene'),
+            _tab(0, 'Katalog', Icons.chair_outlined),
+            _tab(1, c.selection.kind == SelKind.none ? 'Svojstva' : 'Odabrano', Icons.tune),
+            _tab(2, 'Pregled', Icons.receipt_long_outlined),
           ]),
         ),
         Expanded(
@@ -621,16 +679,27 @@ class _EditorPageState extends State<EditorPage> {
         ),
       ]);
 
-  Widget _tab(int i, String label) => Expanded(
-        child: InkWell(
-          onTap: () => setState(() => tab = i),
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: tab == i ? Pal.accent : Colors.transparent, width: 2))),
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.ui(size: 12.5, weight: FontWeight.w600, color: tab == i ? Pal.ink : Pal.muted)),
+  Widget _tab(int i, String label, IconData icon) => Expanded(
+        child: Semantics(
+          selected: tab == i,
+          button: true,
+          child: InkWell(
+            onTap: () => setState(() => tab = i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: tab == i ? Pal.accent : Colors.transparent, width: 2))),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 16, color: tab == i ? Pal.accent : Pal.muted),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.ui(size: 12.5, weight: FontWeight.w600, color: tab == i ? Pal.ink : Pal.muted)),
+                ),
+              ]),
+            ),
           ),
         ),
       );

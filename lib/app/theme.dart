@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Paleta: paus-papir, grafitna tinta i petrolej kao jedina boja naglaska.
 class Pal {
@@ -21,14 +20,31 @@ class Pal {
   static const water = Color(0xFFBFE1EE);
 }
 
+/// Razmaci, radijusi i sjene – jedan izvor za cijelo sučelje.
+class Gap {
+  static const xs = 4.0, s = 8.0, m = 12.0, l = 16.0, xl = 24.0, xxl = 40.0;
+}
+
+class Radii {
+  static const s = 6.0, m = 10.0, l = 14.0;
+}
+
+class Shadows {
+  static const card = [BoxShadow(color: Color(0x0F1C2226), blurRadius: 2, offset: Offset(0, 1))];
+  static const raised = [
+    BoxShadow(color: Color(0x141C2226), blurRadius: 16, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x0A1C2226), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+}
+
 class AppText {
   /// Sučelje.
   static TextStyle ui({double size = 13, FontWeight weight = FontWeight.w400, Color color = Pal.ink, double? height, double? spacing}) =>
-      GoogleFonts.archivo(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+      TextStyle(fontFamily: 'Archivo', fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
 
   /// Kote i natpisi na nacrtu (uži rez, kao tehničko pismo).
   static TextStyle narrow({double size = 11, FontWeight weight = FontWeight.w500, Color color = Pal.ink, double? height, double? spacing}) =>
-      GoogleFonts.archivoNarrow(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+      TextStyle(fontFamily: 'ArchivoNarrow', fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
 }
 
 ThemeData buildTheme() {
@@ -46,8 +62,10 @@ ThemeData buildTheme() {
     ),
     scaffoldBackgroundColor: Pal.paper,
     visualDensity: VisualDensity.compact,
+    fontFamily: 'Archivo',
+    splashFactory: InkRipple.splashFactory,
   );
-  final tt = GoogleFonts.archivoTextTheme(base.textTheme).apply(bodyColor: Pal.ink, displayColor: Pal.ink);
+  final tt = base.textTheme.apply(fontFamily: 'Archivo', bodyColor: Pal.ink, displayColor: Pal.ink);
   return base.copyWith(
     textTheme: tt.copyWith(
       titleLarge: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 20, letterSpacing: -0.2),
@@ -80,6 +98,7 @@ ThemeData buildTheme() {
         backgroundColor: Pal.accent,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        minimumSize: const Size(0, 40),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: AppText.ui(size: 13, weight: FontWeight.w600),
       ),
@@ -89,6 +108,8 @@ ThemeData buildTheme() {
         foregroundColor: Pal.ink,
         side: const BorderSide(color: Pal.line),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        minimumSize: const Size(0, 40),
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: AppText.ui(size: 13, weight: FontWeight.w600),
       ),
