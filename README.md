@@ -20,7 +20,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Pomicanje zida povlačenjem (spojeni zidovi prate), pomicanje kuta, pomicanje cijele prostorije.
 - Vrata, prozori, balkonska vrata i prolazi; šarke i smjer otvaranja vrata.
 - **Izvedbe otvora**: vrata krilna, dvokrilna, klizna (po zidu, s vodilicom), klizna u zid i harmonika; prozori krilni, klizni i fiksni; balkonska vrata krilna ili klizna stijena – s pravim simbolima na tlocrtu i otvaranjem u 3D-u.
-- Alat za mjerenje, mjerilo, zoom, pinch-zoom na dodir.
+- Alat za mjerenje, mjerilo, zoom prema mišu, pinch-zoom na dodir; povlačenje praznog papira ili strelice (bez odabira) pomiču nacrt.
 - **Bilješke** (alat N): tekst na žutom (ili drugom) papiriću na tlocrtu, povlači se, uređuje u svojstvima i ispisuje u PDF-u.
 - **Detaljne kote** (ravnalo uz zoom, uključeno zadano): unutarnje mjere svake prostorije po licima zidova, lanac kota uz vanjske zidove (zid – otvor – zid) i oznaka svakog otvora širina/visina u cm, kod prozora i parapet (npr. `120/140 p 90`). Ulaze i u PDF.
 - **Presjek kuće** (alat S): klikni dvije točke kroz kuću i otvori se presjek A–A – presječeni zidovi s otvorima, ploče (s otvorom za stubište), stubište, namještaj, krov, teren, kote poda (±0,00, +2,95…), sljeme i svijetle visine. Oznaka A na tlocrtu ga ponovno otvara; smjer pogleda se okreće. Presjek ide i u PDF kao zaseban list u mjerilu.
@@ -50,6 +50,9 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - **Izbornik kataloga**: početna stranica s trgovinama (IKEA, JYSK, Emmezeta, Planstratiq katalog i uvezene trgovine – broj proizvoda i brzi ulaz u kategorije), prostorijama i nedavno korištenim. U popisu se kombiniraju trgovina i kategorija (s brojem proizvoda), pretraga traži unutar odabrane trgovine, a detalj proizvoda nudi „Slično u drugim trgovinama” po cijeni.
 - Filtri po stilu, poredak po cijeni; detalj modela s odabirom veličine, boje i nogu.
 - **Uvoz kataloga trgovine** (CSV ili JSON): naziv, mjere, cijena, boja, link na proizvod i GLB 3D model. Vrsta namještaja se prepoznaje iz naziva. Predložak CSV-a preuzima se iz kataloga.
+- **Dekoracija** (nova kategorija): zidna, okrugla i podna ogledala, uokvirene slike i galerija od tri okvira, zidne police s ukrasima, zavjese i prozirne zavjese (od stropa do poda), zidni sat, vaza s cvijećem i ukrasi koji stoje na stolu ili komodi, paravan, pletene košare, velike sobne biljke, tepih staza, stalak za kapute. Zidni predmeti se sami prislone uz zid na pravoj visini i ne smetaju namještaju.
+- **Kupaonica i kuhinja – dodatno**: walk-in tuš sa staklenom stijenom, samostojeća kada, viseći WC, bide, dvostruki umivaonik, ogledalo s ormarićem i svjetlom; gornji kuhinjski elementi (otvaraju se), napa do stropa, visoki element s pećnicom i mikrovalnom, hladnjak za vino, mali aparati na radnoj ploči.
+- **Okućnica i vrt – dodatno**: vrtne svjetiljke (pale se, svijetle noću), sjenica, jacuzzi, vrtni tuš, kameno ognjište s vatrom, vanjska kuhinja, vrtna klupa, viseća mreža, grmlje i cvjetni grmovi, žardinjere, visoke gredice za povrće, fontana, pješčanik, šljunčana staza, kante za otpad i poštanski sandučić.
 - Povuci objekt na tlocrt ili u 3D; uz zid se sam okrene leđima prema zidu.
 - Rotacija ručicom (korak 15°), strelice za pomak 1 cm, dupliciranje, promjena mjera i boje.
 - **Električne instalacije** (kategorija u katalogu): utičnice (jednostruke, dvostruke, iznad radne ploče), prekidači, TV i mrežne utičnice, rasvjetna mjesta na stropu – sami se prislone uz zid na pravoj visini, imaju standardne simbole na tlocrtu, vide se u 3D-u, a broj komada i okvirna cijena su u „Pregled i cijene”.
@@ -69,6 +72,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Zidovi s otvorima, fasada, podovi s teksturama (parket, laminat, pločice, kamen, beton, tepison), nebo, sjene.
 - Doba dana (položaj sunca), snimka prikaza kao slika.
 - **Krov koji prati obris kuće** (i L, T, U tlocrte): dvostrešni, četverostrešni, jednostrešni ili ravni s atikom; nagib, prepust, boja pokrova i smjer sljemena. Zabati se sami zatvaraju zidom.
+- **Slobodno kretanje izvana**: kotačić zumira prema mjestu ispod miša (ne u središte), a kad dođeš blizu, nosi te dalje naprijed; desni klik ili Shift + povlačenje pomiče pogled, W A S D (i strelice kad ništa nije odabrano) vode po cijeloj okolini, Shift brže.
 - Odabir i povlačenje namještaja izravno u 3D-u.
 - **Mjerenje u 3D-u** (ravnalo u alatnoj traci): klikni dvije točke na zidu, podu ili namještaju – izvana, u prvom ili trećem licu – i vidiš udaljenost, a kod kosih mjera i vodoravni razmak i visinu.
 - **Otvaranje i paljenje**: vrata, prozori i balkonska vrata, ormari, ladice, hladnjak, perilice i pećnica otvaraju se, a lampe, TV i kamin pale. U šetnji tipka E ili klik (na mobitelu dodir), izvana dvoklik. Zatvorena vrata ne propuštaju, a u šetnji se ne prolazi ni kroz namještaj ni kroz ogradu balkona.
