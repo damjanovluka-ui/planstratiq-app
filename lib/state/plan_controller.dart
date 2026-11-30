@@ -589,10 +589,11 @@ class PlanController extends ChangeNotifier {
         final gy = (ceilingAt(p + const Offset(0, e)) ?? h0) - (ceilingAt(p - const Offset(0, e)) ?? h0);
         if (gx.abs() + gy.abs() > 1e-4) rot = math.atan2(-gx, gy);
       }
-    } else if (ceilingShapes.contains(c.shape) || c.shape == 'table_lamp') {
+    } else if (ceilingShapes.contains(c.shape) || topShapes.contains(c.shape)) {
       // stropna i stolna rasvjeta: točno gdje je pušteno, bez prislanjanja uz zid
     } else if (c.zone == CatalogZone.interior && !floorShapes.contains(c.shape)) {
       final onWall = c.shape == 'wall_lamp' ||
+          wallDecorShapes.contains(c.shape) ||
           electricWall.containsKey(c.shape) ||
           const {'radiator', 'towel_radiator', 'ac_indoor', 'boiler', 'drain_stack', 'water_manifold'}.contains(c.shape);
       final w = wallNear(p, tol: onWall ? 1.5 : c.d / 2 + 0.45);

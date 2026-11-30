@@ -85,6 +85,7 @@ const catHall = 'Predsoblje i ostalo';
 const catGarden = 'Vrt i terasa';
 const catYard = 'Dvorište';
 const catLight = 'Rasvjeta';
+const catDecor = 'Dekoracija';
 const catElectric = 'Električne instalacije';
 const catHeating = 'Grijanje i hlađenje';
 const catPlumbing = 'Vodovod i odvodnja';

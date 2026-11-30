@@ -30,12 +30,19 @@ const electricShapes = {'socket', 'socket_double', 'socket_high', 'switch', 'tv_
 /// Površine na koje se može staviti stolna lampa.
 const surfaceShapes = {'table', 'table_round', 'dresser', 'tv_stand', 'kitchen', 'island', 'vanity', 'shelf', 'bench'};
 
+/// Zidna dekoracija i elementi na zidu (ogledala, slike, zavjese, gornji elementi, napa).
+const wallDecorShapes = {'mirror', 'mirror_cabinet', 'wall_art', 'wall_shelf', 'curtain', 'curtain_sheer', 'wall_clock', 'wall_cabinet', 'hood'};
+
+/// Sitni predmeti koji stoje na stolu, komodi ili radnoj ploči.
+const topShapes = {'table_lamp', 'vase', 'decor_set', 'small_appliances'};
+
 /// „Sloj” objekta: pod, strop, zid (zidna lampa na ~1,8 m) ili na površini (stolna lampa).
 String collisionLayer(String shape) {
   if (ceilingShapes.contains(shape)) return 'ceiling';
   if (shape == 'wall_lamp' || shape == 'ac_indoor' || shape == 'boiler') return 'wall';
   if (electricWall.containsKey(shape)) return 'electric';
-  if (shape == 'table_lamp') return 'top';
+  if (wallDecorShapes.contains(shape)) return 'decor';
+  if (topShapes.contains(shape)) return 'top';
   return 'floor';
 }
 
@@ -101,6 +108,7 @@ Offset? separation(Obb a, Obb b, {double eps = 0.004}) {
 bool _pairExempt(PlacedItem a, PlacedItem b) {
   if (isFloorLike(a.shape) || isFloorLike(b.shape)) return true;
   final la = collisionLayer(a.shape), lb = collisionLayer(b.shape);
+  if (la == 'decor' || lb == 'decor') return true; // zidna dekoracija smije iznad namještaja i preko drugih ukrasa
   if (la != lb) {
     // stolna lampa smije na stol/komodu, ali ne u kauč ili krevet
     if (la == 'top') return surfaceShapes.contains(b.shape);

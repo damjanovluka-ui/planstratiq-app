@@ -93,6 +93,40 @@ const shapeIcons = <String, IconData>{
   'carport': Icons.garage_outlined,
   'car': Icons.directions_car_outlined,
   'box': Icons.inventory_2_outlined,
+  'mirror': Icons.crop_portrait,
+  'mirror_floor': Icons.crop_portrait,
+  'mirror_cabinet': Icons.medical_services_outlined,
+  'wall_art': Icons.image_outlined,
+  'wall_shelf': Icons.shelves,
+  'curtain': Icons.curtains_outlined,
+  'curtain_sheer': Icons.curtains_outlined,
+  'wall_clock': Icons.schedule,
+  'vase': Icons.local_florist_outlined,
+  'decor_set': Icons.auto_stories_outlined,
+  'screen': Icons.view_week_outlined,
+  'basket': Icons.shopping_basket_outlined,
+  'coat_rack': Icons.checkroom_outlined,
+  'shower_walkin': Icons.shower_outlined,
+  'bath_free': Icons.bathtub_outlined,
+  'bidet': Icons.wc_outlined,
+  'wall_cabinet': Icons.kitchen_outlined,
+  'hood': Icons.air,
+  'oven_tall': Icons.microwave_outlined,
+  'small_appliances': Icons.coffee_maker_outlined,
+  'garden_light': Icons.light_outlined,
+  'gazebo': Icons.cabin_outlined,
+  'hot_tub': Icons.hot_tub_outlined,
+  'garden_shower': Icons.shower_outlined,
+  'fire_pit': Icons.local_fire_department_outlined,
+  'sandbox': Icons.child_care_outlined,
+  'raised_bed': Icons.grass,
+  'planter': Icons.yard_outlined,
+  'shrub': Icons.grass,
+  'shrub_flower': Icons.local_florist_outlined,
+  'fountain': Icons.water_outlined,
+  'hammock': Icons.beach_access_outlined,
+  'bins': Icons.delete_outline,
+  'mailbox': Icons.markunread_mailbox_outlined,
 };
 
 /// Stavka u rešetki kataloga: model s varijantama (generirani ili uvezeni proizvod).
@@ -147,13 +181,14 @@ const _categoryIcons = <String, IconData>{
   catWork: Icons.desk_outlined,
   catHall: Icons.door_front_door_outlined,
   catLight: Icons.light_outlined,
+  catDecor: Icons.palette_outlined,
   catElectric: Icons.electrical_services_outlined,
   catHeating: Icons.thermostat_outlined,
   catPlumbing: Icons.plumbing_outlined,
   catGarden: Icons.deck_outlined,
   catYard: Icons.yard_outlined,
 };
-const _categoryOrder = [catLiving, catBed, catKitchen, catBath, catWork, catHall, catLight, catElectric, catHeating, catPlumbing, catGarden, catYard];
+const _categoryOrder = [catLiving, catBed, catKitchen, catBath, catWork, catHall, catDecor, catLight, catElectric, catHeating, catPlumbing, catGarden, catYard];
 
 enum _Sort { recommended, priceUp, priceDown, name }
 

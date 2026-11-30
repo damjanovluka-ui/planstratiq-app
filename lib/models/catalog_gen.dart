@@ -132,6 +132,39 @@ const _lampShade = <NamedColor>[
   NamedColor('kadulja', 0xFF9DAE95),
   NamedColor('terakota', 0xFFC27A5E),
 ];
+const _art = <NamedColor>[
+  NamedColor('plavi tonovi', 0xFF33455E),
+  NamedColor('terakota', 0xFFB4664B),
+  NamedColor('kadulja', 0xFF9AA98C),
+  NamedColor('senf', 0xFFC99A35),
+  NamedColor('crno-bijela', 0xFF2C2C2C),
+  NamedColor('ružičasta', 0xFFD4A5A0),
+];
+const _frame = <NamedColor>[
+  NamedColor('crna', 0xFF2B2B2B),
+  NamedColor('zlatna', 0xFFC9A55A),
+  NamedColor('hrast', 0xFFC09A6B),
+  NamedColor('bijela', 0xFFF0EEE9),
+];
+const _ceramic = <NamedColor>[
+  NamedColor('bijela', 0xFFF1EFEA),
+  NamedColor('terakota', 0xFFB4664B),
+  NamedColor('kadulja', 0xFF9AA98C),
+  NamedColor('tamnoplava', 0xFF33455E),
+  NamedColor('crna', 0xFF2C2C2C),
+];
+const _sheer = <NamedColor>[
+  NamedColor('bijela', 0xFFF6F4EE),
+  NamedColor('krem', 0xFFEDE4D2),
+  NamedColor('svijetlosiva', 0xFFD8D8D4),
+];
+const _wicker = <NamedColor>[NamedColor('prirodni pleter', 0xFFC8A774), NamedColor('tamni pleter', 0xFF8A6A45), NamedColor('siva', 0xFF9A9C9A)];
+const _foliage = <NamedColor>[
+  NamedColor('zelena', 0xFF4F7F4A),
+  NamedColor('tamnozelena', 0xFF3A5E37),
+  NamedColor('srebrnozelena', 0xFF8AA08A),
+  NamedColor('crvenkasta', 0xFF7A4A42),
+];
 const _metalFinish = <NamedColor>[NamedColor('krom', 0xFFD0D2D4), NamedColor('crna', 0xFF2E2E2E)];
 const _pool = <NamedColor>[NamedColor('plava', 0xFF4FB3E0), NamedColor('tirkizna', 0xFF4FC6C0)];
 const _car = <NamedColor>[
@@ -323,6 +356,58 @@ const families = <Family>[
   Family(id: 'trampolin', name: 'Trampolin', category: catYard, shape: 'trampoline', sizes: [(2.4, 2.4, 0.8), (3.0, 3.0, 0.9), (3.7, 3.7, 0.95)], price: 250, colors: _outdoor, zone: _e, styled: false),
   Family(id: 'ljuljacka', name: 'Ljuljačka', category: catYard, shape: 'swing', sizes: [(2.2, 1.6, 2.1)], price: 220, colors: _wood, zone: _e, styled: false),
   Family(id: 'auto', name: 'Automobil', category: catYard, shape: 'car', sizes: [(1.8, 4.2, 1.45), (1.85, 4.6, 1.5), (1.9, 4.9, 1.7)], price: 0, colors: _car, zone: _e, styled: false),
+
+  // ---------------------------------------------------------------- dekoracija
+  Family(id: 'ogledalo', name: 'Zidno ogledalo', category: catDecor, shape: 'mirror', sizes: [(0.5, 0.03, 0.7), (0.6, 0.03, 0.9), (0.8, 0.03, 1.2), (1.0, 0.03, 0.6)], price: 45, colors: _frame, styled: false),
+  Family(id: 'ogledalo_okruglo', name: 'Okruglo zidno ogledalo', category: catDecor, shape: 'mirror', sizes: [(0.5, 0.03, 0.5), (0.7, 0.03, 0.7), (0.9, 0.03, 0.9)], price: 55, colors: _frame, styled: false),
+  Family(id: 'ogledalo_podno', name: 'Podno ogledalo', category: catDecor, shape: 'mirror_floor', sizes: [(0.5, 0.35, 1.6), (0.7, 0.4, 1.8), (0.9, 0.45, 2.0)], price: 90, colors: _frame, styled: false),
+  Family(id: 'slika', name: 'Uokvirena slika', category: catDecor, shape: 'wall_art', sizes: [(0.4, 0.03, 0.5), (0.5, 0.03, 0.7), (0.7, 0.03, 1.0), (1.0, 0.03, 0.7), (1.4, 0.04, 0.9)], price: 35, colors: _art, styled: false),
+  Family(id: 'slike_niz', name: 'Galerija slika (3 okvira)', category: catDecor, shape: 'wall_art', sizes: [(1.2, 0.03, 0.5), (1.6, 0.03, 0.6), (2.0, 0.03, 0.7)], price: 75, colors: _art, styled: false),
+  Family(id: 'zidna_polica', name: 'Zidna polica s ukrasima', category: catDecor, shape: 'wall_shelf', sizes: [(0.6, 0.2, 0.03), (0.8, 0.22, 0.03), (1.2, 0.25, 0.04)], price: 25, colors: _wood, styled: false),
+  Family(id: 'zavjese', name: 'Zavjese (par)', category: catDecor, shape: 'curtain', sizes: [(1.4, 0.12, 2.5), (2.0, 0.12, 2.5), (2.8, 0.12, 2.5), (3.6, 0.12, 2.5)], price: 60, colors: _fabric, styled: false),
+  Family(id: 'zavjese_prozirne', name: 'Prozirne zavjese (par)', category: catDecor, shape: 'curtain_sheer', sizes: [(1.4, 0.12, 2.5), (2.0, 0.12, 2.5), (2.8, 0.12, 2.5), (3.6, 0.12, 2.5)], price: 35, colors: _sheer, styled: false),
+  Family(id: 'zidni_sat', name: 'Zidni sat', category: catDecor, shape: 'wall_clock', sizes: [(0.3, 0.04, 0.3), (0.45, 0.05, 0.45), (0.6, 0.05, 0.6)], price: 30, colors: _frame, styled: false),
+  Family(id: 'vaza', name: 'Vaza s cvijećem', category: catDecor, shape: 'vase', sizes: [(0.15, 0.15, 0.35), (0.2, 0.2, 0.5)], price: 25, colors: _ceramic, styled: false),
+  Family(id: 'ukrasi', name: 'Ukrasi (knjige, svijeće, zdjela)', category: catDecor, shape: 'decor_set', sizes: [(0.45, 0.25, 0.2), (0.6, 0.3, 0.25)], price: 40, colors: _ceramic, styled: false),
+  Family(id: 'paravan', name: 'Paravan (pregrada)', category: catDecor, shape: 'screen', sizes: [(1.35, 0.4, 1.7), (1.8, 0.45, 1.8)], price: 110, colors: _wicker, styled: false),
+  Family(id: 'kosara', name: 'Pletena košara', category: catDecor, shape: 'basket', sizes: [(0.3, 0.3, 0.3), (0.4, 0.4, 0.45), (0.5, 0.5, 0.55)], price: 20, colors: _wicker, styled: false),
+  Family(id: 'biljka_velika', name: 'Velika sobna biljka (monstera, fikus)', category: catDecor, shape: 'plant', sizes: [(0.8, 0.8, 1.6), (1.0, 1.0, 2.0)], price: 90, colors: _green, styled: false),
+  Family(id: 'tepih_staza', name: 'Tepih staza', category: catDecor, shape: 'rug', sizes: [(0.7, 2.0, 0.01), (0.8, 2.5, 0.01), (0.8, 3.0, 0.01)], price: 45, colors: _fabric, styled: false),
+  Family(id: 'vjesalica', name: 'Stalak za kapute', category: catHall, shape: 'coat_rack', sizes: [(0.45, 0.45, 1.75), (0.5, 0.5, 1.85)], price: 45, colors: _lightMetal, styled: false),
+
+  // ---------------------------------------------------------------- kupaonica (dodatno)
+  Family(id: 'tus_walkin', name: 'Walk-in tuš (staklena stijena)', category: catBath, shape: 'shower_walkin', sizes: [(1.2, 0.9, 2.0), (1.4, 0.9, 2.0), (1.6, 1.0, 2.0)], price: 650, colors: _metalFinish, styled: false),
+  Family(id: 'kada_samostojeca', name: 'Samostojeća kada', category: catBath, shape: 'bath_free', sizes: [(1.6, 0.75, 0.6), (1.7, 0.8, 0.6), (1.8, 0.85, 0.62)], price: 900, colors: _sanitary, styled: false),
+  Family(id: 'wc_viseci', name: 'Viseća WC školjka', category: catBath, shape: 'toilet', sizes: [(0.36, 0.53, 0.4), (0.37, 0.55, 0.4)], price: 280, colors: _sanitary, styled: false),
+  Family(id: 'bide', name: 'Bide', category: catBath, shape: 'bidet', sizes: [(0.36, 0.53, 0.4)], price: 160, colors: _sanitary, styled: false),
+  Family(id: 'umivaonik_dvostruki', name: 'Dvostruki umivaonik s ormarićem', category: catBath, shape: 'vanity', sizes: [(1.4, 0.48, 0.85), (1.6, 0.48, 0.85)], price: 620, colors: _fronts),
+  Family(id: 'ogledalo_ormaric', name: 'Ogledalo s ormarićem i svjetlom', category: catBath, shape: 'mirror_cabinet', sizes: [(0.6, 0.14, 0.7), (0.8, 0.14, 0.7), (1.0, 0.14, 0.7)], price: 190, colors: _sanitary, styled: false),
+
+  // ---------------------------------------------------------------- kuhinja (dodatno)
+  Family(id: 'gornji', name: 'Gornji kuhinjski element', category: catKitchen, shape: 'wall_cabinet', sizes: [(0.4, 0.35, 0.7), (0.6, 0.35, 0.7), (0.8, 0.35, 0.7), (1.2, 0.35, 0.7)], price: 120, colors: _fronts),
+  Family(id: 'napa', name: 'Kuhinjska napa', category: catKitchen, shape: 'hood', sizes: [(0.6, 0.5, 0.9), (0.9, 0.5, 0.9)], price: 250, colors: _appliance, styled: false),
+  Family(id: 'pecnica_visoki', name: 'Visoki element s pećnicom i mikrovalnom', category: catKitchen, shape: 'oven_tall', sizes: [(0.6, 0.6, 2.2)], price: 1100, colors: _fronts),
+  Family(id: 'vinski', name: 'Hladnjak za vino', category: catKitchen, shape: 'fridge', sizes: [(0.3, 0.57, 0.82), (0.6, 0.57, 0.82)], price: 450, colors: _appliance, styled: false),
+  Family(id: 'aparati', name: 'Mali aparati (kuhalo, toster, aparat za kavu)', category: catKitchen, shape: 'small_appliances', sizes: [(0.9, 0.35, 0.35)], price: 220, colors: _appliance, styled: false),
+
+  // ---------------------------------------------------------------- okućnica i vrt (dodatno)
+  Family(id: 'vrtna_lampa', name: 'Vrtna svjetiljka (stup)', category: catGarden, shape: 'garden_light', sizes: [(0.25, 0.25, 0.6), (0.3, 0.3, 1.0), (0.35, 0.35, 2.2)], price: 70, colors: _outdoor, zone: _e, styled: false),
+  Family(id: 'sjenica', name: 'Sjenica (gazebo)', category: catGarden, shape: 'gazebo', sizes: [(3.0, 3.0, 2.9), (3.5, 3.5, 3.0), (4.0, 3.0, 3.0)], price: 1900, colors: _wood, zone: _e, styled: false),
+  Family(id: 'jacuzzi', name: 'Vanjski jacuzzi', category: catGarden, shape: 'hot_tub', sizes: [(2.0, 2.0, 0.85), (2.3, 2.3, 0.9)], price: 6500, colors: _wood, zone: _e, styled: false),
+  Family(id: 'vrtni_tus', name: 'Vrtni tuš', category: catGarden, shape: 'garden_shower', sizes: [(0.9, 0.9, 2.2)], price: 180, colors: _metalFinish, zone: _e, styled: false),
+  Family(id: 'ognjiste', name: 'Ognjište (kameno)', category: catGarden, shape: 'fire_pit', sizes: [(0.9, 0.9, 0.35), (1.2, 1.2, 0.4)], price: 350, colors: _stone, zone: _e, styled: false),
+  Family(id: 'vanjska_kuhinja', name: 'Vanjska kuhinja', category: catGarden, shape: 'kitchen', sizes: [(1.8, 0.65, 0.92), (2.4, 0.65, 0.92)], price: 2400, colors: _outdoor, zone: _e, styled: false),
+  Family(id: 'vrtna_klupa', name: 'Vrtna klupa', category: catGarden, shape: 'bench', sizes: [(1.2, 0.45, 0.45), (1.6, 0.45, 0.45)], price: 160, colors: _outdoor, zone: _e, styled: false),
+  Family(id: 'mreza', name: 'Viseća mreža sa stalkom', category: catGarden, shape: 'hammock', sizes: [(1.0, 3.0, 1.2), (1.2, 3.5, 1.3)], price: 140, colors: _shade, zone: _e, styled: false),
+  Family(id: 'grm', name: 'Grm', category: catYard, shape: 'shrub', sizes: [(0.6, 0.6, 0.6), (1.0, 1.0, 0.9), (1.5, 1.5, 1.3)], price: 25, colors: _foliage, zone: _e, styled: false),
+  Family(id: 'grm_cvjetni', name: 'Cvjetni grm (hortenzija, ruža)', category: catYard, shape: 'shrub_flower', sizes: [(0.6, 0.6, 0.7), (1.0, 1.0, 1.0)], price: 30, colors: _green, zone: _e, styled: false),
+  Family(id: 'zardinjera', name: 'Žardinjera s biljkom', category: catYard, shape: 'planter', sizes: [(0.5, 0.5, 1.0), (0.8, 0.4, 1.2), (1.2, 0.5, 1.4)], price: 85, colors: _stone, zone: _e, styled: false),
+  Family(id: 'povrtnjak', name: 'Visoka gredica za povrće', category: catYard, shape: 'raised_bed', sizes: [(1.2, 0.8, 0.6), (2.0, 1.0, 0.7), (3.0, 1.2, 0.7)], price: 120, colors: _wood, zone: _e, styled: false),
+  Family(id: 'fontana', name: 'Vrtna fontana', category: catYard, shape: 'fountain', sizes: [(1.2, 1.2, 1.1), (1.8, 1.8, 1.4)], price: 600, colors: _stone, zone: _e, styled: false),
+  Family(id: 'pjescanik', name: 'Pješčanik', category: catYard, shape: 'sandbox', sizes: [(1.5, 1.5, 0.3), (2.0, 2.0, 0.3)], price: 110, colors: _wood, zone: _e, styled: false),
+  Family(id: 'sljunak', name: 'Staza od šljunka', category: catYard, shape: 'path', sizes: [(1.0, 3.0, 0.02), (1.0, 5.0, 0.02), (1.5, 6.0, 0.02)], price: 60, colors: const [NamedColor('svijetli šljunak', 0xFFD8D2C4), NamedColor('sivi šljunak', 0xFFA6A39C)], zone: _e, styled: false),
+  Family(id: 'kante', name: 'Kante za otpad (odvojeno)', category: catYard, shape: 'bins', sizes: [(0.62, 0.75, 1.07), (1.24, 0.75, 1.07), (2.48, 0.75, 1.07)], price: 45, colors: const [NamedColor('u bojama', 0xFF3F6B3A)], zone: _e, styled: false),
+  Family(id: 'sanducic', name: 'Poštanski sandučić', category: catYard, shape: 'mailbox', sizes: [(0.4, 0.2, 1.2)], price: 60, colors: _outdoor, zone: _e, styled: false),
 ];
 
 /// Model = vrsta u jednom stilu (npr. "Trosjed Učka"); ima više varijanti.

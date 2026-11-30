@@ -1838,6 +1838,166 @@ class ItemSymbols {
           final a = i * math.pi / 4 + math.pi / 8;
           ln(Offset.zero, Offset(math.cos(a), math.sin(a)) * rad, thin);
         }
+      // ---------------------------------------------------------------- dekoracija i dodatna oprema
+      case 'mirror':
+      case 'wall_art':
+      case 'wall_clock':
+      case 'wall_shelf':
+        // zidni predmet: tanka traka uz zid
+        c.drawRect(r, fillOf(color, shape == 'mirror' ? 0.25 : 0.5));
+        c.drawRect(r, line);
+        if (shape == 'mirror') ln(Offset(r.left + w * 0.2, r.bottom), Offset(r.left + w * 0.35, r.top), thin);
+      case 'mirror_cabinet':
+      case 'wall_cabinet':
+      case 'hood':
+        // iznad visine očišta – isprekidano
+        for (final e in [(r.topLeft, r.topRight), (r.topRight, r.bottomRight), (r.bottomRight, r.bottomLeft), (r.bottomLeft, r.topLeft)]) {
+          _dash(e.$1, e.$2, line);
+        }
+        if (shape == 'hood') {
+          _dash(r.topLeft, r.bottomRight, thin);
+          _dash(r.topRight, r.bottomLeft, thin);
+        } else {
+          _dash(Offset(r.left, r.bottom - m(0.03)), Offset(r.right, r.bottom - m(0.03)), thin);
+        }
+      case 'curtain':
+      case 'curtain_sheer':
+        ln(Offset(r.left, r.top + m(0.02)), Offset(r.right, r.top + m(0.02)), thin);
+        final wave = Path()..moveTo(r.left, r.center.dy);
+        final n = math.max(4, (w / m(0.08)).round());
+        for (var i = 0; i < n; i++) {
+          final x0 = r.left + w * i / n, x1 = r.left + w * (i + 1) / n;
+          wave.quadraticBezierTo((x0 + x1) / 2, r.center.dy + (i.isEven ? -1 : 1) * d * 0.35, x1, r.center.dy);
+        }
+        c.drawPath(wave, Paint()
+          ..color = Color.lerp(Pal.inkSoft, color, 0.4)!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = shape == 'curtain' ? 1.4 : 0.8);
+      case 'mirror_floor':
+        box(Rect.fromLTRB(r.left, r.top, r.right, r.top + math.max(3, d * 0.25)), 1, fillOf(color, 0.3));
+        ln(Offset(r.left, r.top), Offset(r.left + w * 0.1, r.bottom), thin);
+        ln(Offset(r.right, r.top), Offset(r.right - w * 0.1, r.bottom), thin);
+      case 'vase':
+      case 'basket':
+        oval(r, fillOf(color, 0.4));
+        c.drawCircle(Offset.zero, math.min(w, d) * 0.2, thin);
+      case 'decor_set':
+      case 'small_appliances':
+        for (var i = 0; i < 3; i++) {
+          final cw = w / 3;
+          final rr = Rect.fromLTWH(r.left + i * cw + cw * 0.12, r.top + d * 0.15, cw * 0.76, d * 0.7);
+          i == 1 ? box(rr, 1, fillOf(color, 0.4)) : oval(rr, fillOf(color, 0.3));
+        }
+      case 'screen':
+        final p = Path()..moveTo(r.left, r.top + d * 0.25);
+        for (var i = 1; i <= 3; i++) {
+          p.lineTo(r.left + w * i / 3, i.isOdd ? r.bottom - d * 0.25 : r.top + d * 0.25);
+        }
+        c.drawPath(p, Paint()
+          ..color = Pal.inkSoft
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2);
+      case 'coat_rack':
+        oval(r.deflate(w * 0.1), fillOf(color, 0.3));
+        for (var i = 0; i < 6; i++) {
+          final a = i * math.pi / 3;
+          ln(Offset.zero, Offset(math.cos(a), math.sin(a)) * (w * 0.45), thin);
+        }
+      case 'shower_walkin':
+        c.drawRect(r, fillOf(const Color(0xFFDDE9EC), 0.6));
+        c.drawRect(r, line);
+        ln(Offset(r.right - 1.5, r.top), Offset(r.right - 1.5, r.top + d * 0.75), Paint()
+          ..color = const Color(0xFF6FA8BC)
+          ..strokeWidth = 2.5);
+        c.drawCircle(Offset(0, r.top + m(0.25)), m(0.1), thin);
+        c.drawRect(Rect.fromCenter(center: Offset.zero, width: m(0.14), height: m(0.1)), thin);
+      case 'bath_free':
+        oval(r, fillOf(Colors.white, 0));
+        c.drawOval(r.deflate(m(0.07)), thin);
+        c.drawCircle(Offset(r.left - m(0.12), 0), m(0.03), line);
+      case 'bidet':
+        box(Rect.fromLTRB(r.left, r.top, r.right, r.top + d * 0.22), 1);
+        oval(Rect.fromLTRB(r.left + w * 0.05, r.top + d * 0.18, r.right - w * 0.05, r.bottom), fillOf(Colors.white, 0));
+        c.drawCircle(Offset(0, r.top + d * 0.45), math.min(w, d) * 0.06, thin);
+      case 'oven_tall':
+        box(r, 1);
+        ln(Offset(r.left, r.bottom - m(0.04)), Offset(r.right, r.bottom - m(0.04)), thin);
+        c.drawRect(Rect.fromLTRB(r.left + w * 0.15, r.top + d * 0.25, r.right - w * 0.15, r.bottom - d * 0.2), thin);
+      case 'garden_light':
+        c.drawCircle(Offset.zero, math.min(w, d) * 0.45, fillOf(const Color(0xFFF3E4B8), 0.7));
+        c.drawCircle(Offset.zero, math.min(w, d) * 0.45, line);
+        ln(Offset(-w * 0.3, 0), Offset(w * 0.3, 0), thin);
+        ln(Offset(0, -d * 0.3), Offset(0, d * 0.3), thin);
+      case 'gazebo':
+        c.drawRect(r, fillOf(color, 0.18));
+        c.drawRect(r, line);
+        ln(r.topLeft, r.bottomRight, thin);
+        ln(r.topRight, r.bottomLeft, thin);
+        for (final o in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+          c.drawRect(Rect.fromCenter(center: o + Offset(o.dx < 0 ? m(0.1) : -m(0.1), o.dy < 0 ? m(0.1) : -m(0.1)), width: m(0.12), height: m(0.12)), fillOf(color, 0.7));
+        }
+      case 'hot_tub':
+        box(r, m(0.1), fillOf(color, 0.4));
+        box(r.deflate(m(0.12)), m(0.25), fillOf(const Color(0xFF6FC6E0), 0.6));
+      case 'garden_shower':
+        c.drawRect(r, fillOf(color, 0.2));
+        c.drawRect(r, line);
+        c.drawCircle(Offset.zero, math.min(w, d) * 0.14, line);
+      case 'fire_pit':
+      case 'fountain':
+        oval(r, fillOf(color, 0.45));
+        c.drawOval(r.deflate(math.min(w, d) * 0.14), fillOf(shape == 'fire_pit' ? const Color(0xFFFF8A3D) : const Color(0xFF6FB6CC), 0.5));
+        c.drawOval(r.deflate(math.min(w, d) * 0.14), thin);
+      case 'sandbox':
+      case 'raised_bed':
+        c.drawRect(r, fillOf(color, 0.45));
+        c.drawRect(r, line);
+        c.drawRect(r.deflate(math.max(2, m(0.06))), fillOf(shape == 'sandbox' ? const Color(0xFFE6D2A0) : const Color(0xFF5E8A4A), 0.6));
+      case 'planter':
+        c.drawRect(r, fillOf(color, 0.4));
+        c.drawRect(r, line);
+        c.drawCircle(Offset.zero, math.min(w, d) * 0.4, fillOf(const Color(0xFF5F7F4A), 0.55));
+      case 'shrub':
+      case 'shrub_flower':
+        final p = Path();
+        const k = 9;
+        for (var i = 0; i <= k; i++) {
+          final a = i * 2 * math.pi / k;
+          final pt = Offset(math.cos(a) * w / 2, math.sin(a) * d / 2);
+          if (i == 0) {
+            p.moveTo(pt.dx, pt.dy);
+          } else {
+            final a0 = (i - 0.5) * 2 * math.pi / k;
+            p.quadraticBezierTo(math.cos(a0) * w * 0.62, math.sin(a0) * d * 0.62, pt.dx, pt.dy);
+          }
+        }
+        c.drawPath(p, fillOf(color, 0.5));
+        c.drawPath(p, line);
+        if (shape == 'shrub_flower') {
+          for (var i = 0; i < 5; i++) {
+            final a = i * 1.3;
+            c.drawCircle(Offset(math.cos(a) * w * 0.22, math.sin(a) * d * 0.22), math.max(1.2, m(0.04)), fillOf(const Color(0xFFD94F8C), 0.8));
+          }
+        }
+      case 'hammock':
+        for (final y in [r.top + m(0.05), r.bottom - m(0.05)]) {
+          c.drawCircle(Offset(0, y), math.max(2, m(0.05)), fillOf(Pal.inkSoft, 0.6));
+        }
+        final hp = Path()
+          ..moveTo(0, r.top + m(0.15))
+          ..quadraticBezierTo(w * 0.5, 0, 0, r.bottom - m(0.15))
+          ..quadraticBezierTo(-w * 0.5, 0, 0, r.top + m(0.15));
+        c.drawPath(hp, fillOf(color, 0.45));
+        c.drawPath(hp, line);
+      case 'bins':
+        final n = math.max(1, (w / m(0.62)).round());
+        for (var i = 0; i < n; i++) {
+          final cw = w / n;
+          box(Rect.fromLTWH(r.left + i * cw + 1, r.top, cw - 2, d), 1,
+              fillOf(const [Color(0xFF3F6B3A), Color(0xFF2F5A8A), Color(0xFFD9B25A), Color(0xFF5A5A5A)][i % 4], 0.45));
+        }
+      case 'mailbox':
+        box(r, 1, fillOf(color, 0.5));
       case 'car':
         box(r, m(0.35), fillOf(color, 0.45));
         final ws = r.top + d * 0.3, rs = r.bottom - d * 0.22;
