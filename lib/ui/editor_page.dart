@@ -343,6 +343,7 @@ class _EditorPageState extends State<EditorPage> {
 
   Widget _topBar() {
     final narrow = _narrow;
+    final roomy = MediaQuery.sizeOf(context).width >= 600;
     return Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -390,13 +391,13 @@ class _EditorPageState extends State<EditorPage> {
           ),
         ),
         SizedBox(width: narrow ? 2 : 8),
-        if (!narrow) const Spacer(),
+        if (roomy) const Spacer(),
         _layoutSwitch(narrow),
         SizedBox(width: narrow ? 2 : 6),
         _levelButton(narrow),
-        if (!narrow) const Spacer(),
+        if (roomy) const Spacer(),
         IconBtn(icon: Icons.undo, tooltip: 'Poništi (Ctrl+Z)', onTap: c.canUndo ? c.undo : null),
-        if (!narrow) IconBtn(icon: Icons.redo, tooltip: 'Ponovi (Ctrl+Y)', onTap: c.canRedo ? c.redo : null),
+        if (roomy) IconBtn(icon: Icons.redo, tooltip: 'Ponovi (Ctrl+Y)', onTap: c.canRedo ? c.redo : null),
         if (!narrow) ...[
           const SizedBox(width: 6),
           OutlinedButton.icon(
@@ -430,7 +431,7 @@ class _EditorPageState extends State<EditorPage> {
             }
           },
           itemBuilder: (_) => [
-            if (narrow) ...[
+            if (!roomy) ...[
               PopupMenuItem(
                   value: 'redo', enabled: c.canRedo, child: const ListTile(dense: true, leading: Icon(Icons.redo), title: Text('Ponovi'))),
               const PopupMenuDivider(),
