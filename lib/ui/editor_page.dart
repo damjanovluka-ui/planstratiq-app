@@ -389,14 +389,14 @@ class _EditorPageState extends State<EditorPage> {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: narrow ? 2 : 8),
         if (!narrow) const Spacer(),
         _layoutSwitch(narrow),
-        const SizedBox(width: 6),
+        SizedBox(width: narrow ? 2 : 6),
         _levelButton(narrow),
         if (!narrow) const Spacer(),
         IconBtn(icon: Icons.undo, tooltip: 'Poništi (Ctrl+Z)', onTap: c.canUndo ? c.undo : null),
-        IconBtn(icon: Icons.redo, tooltip: 'Ponovi (Ctrl+Y)', onTap: c.canRedo ? c.redo : null),
+        if (!narrow) IconBtn(icon: Icons.redo, tooltip: 'Ponovi (Ctrl+Y)', onTap: c.canRedo ? c.redo : null),
         if (!narrow) ...[
           const SizedBox(width: 6),
           OutlinedButton.icon(
@@ -411,6 +411,8 @@ class _EditorPageState extends State<EditorPage> {
           icon: const Icon(Icons.ios_share, color: Pal.inkSoft, size: 20),
           onSelected: (v) {
             switch (v) {
+              case 'redo':
+                c.redo();
               case 'share':
                 _share();
               case 'pdf':
@@ -427,16 +429,21 @@ class _EditorPageState extends State<EditorPage> {
                 _chooseTemplate();
             }
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'share', child: ListTile(dense: true, leading: Icon(Icons.link), title: Text('Podijeli poveznicom'))),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'pdf', child: ListTile(dense: true, leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Izvoz u PDF (za ispis)'))),
-            PopupMenuItem(value: 'png', child: ListTile(dense: true, leading: Icon(Icons.image_outlined), title: Text('Tlocrt kao slika (PNG)'))),
-            PopupMenuItem(value: 'csv', child: ListTile(dense: true, leading: Icon(Icons.table_view_outlined), title: Text('Troškovnik (CSV)'))),
-            PopupMenuItem(value: 'json', child: ListTile(dense: true, leading: Icon(Icons.save_alt), title: Text('Projekt kao datoteka'))),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'image', child: ListTile(dense: true, leading: Icon(Icons.upload_file_outlined), title: Text('Učitaj sliku nacrta'))),
-            PopupMenuItem(value: 'template', child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_outlined), title: Text('Zamijeni predloškom'))),
+          itemBuilder: (_) => [
+            if (narrow) ...[
+              PopupMenuItem(
+                  value: 'redo', enabled: c.canRedo, child: const ListTile(dense: true, leading: Icon(Icons.redo), title: Text('Ponovi'))),
+              const PopupMenuDivider(),
+            ],
+            const PopupMenuItem(value: 'share', child: ListTile(dense: true, leading: Icon(Icons.link), title: Text('Podijeli poveznicom'))),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'pdf', child: ListTile(dense: true, leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Izvoz u PDF (za ispis)'))),
+            const PopupMenuItem(value: 'png', child: ListTile(dense: true, leading: Icon(Icons.image_outlined), title: Text('Tlocrt kao slika (PNG)'))),
+            const PopupMenuItem(value: 'csv', child: ListTile(dense: true, leading: Icon(Icons.table_view_outlined), title: Text('Troškovnik (CSV)'))),
+            const PopupMenuItem(value: 'json', child: ListTile(dense: true, leading: Icon(Icons.save_alt), title: Text('Projekt kao datoteka'))),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'image', child: ListTile(dense: true, leading: Icon(Icons.upload_file_outlined), title: Text('Učitaj sliku nacrta'))),
+            const PopupMenuItem(value: 'template', child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_outlined), title: Text('Zamijeni predloškom'))),
           ],
         ),
         const SizedBox(width: 4),

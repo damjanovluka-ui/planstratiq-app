@@ -71,6 +71,7 @@ ThemeData buildTheme() {
       titleLarge: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 20, letterSpacing: -0.2),
       titleMedium: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
       titleSmall: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+      bodyLarge: tt.bodyLarge?.copyWith(fontSize: 14),
       bodyMedium: tt.bodyMedium?.copyWith(fontSize: 13),
       bodySmall: tt.bodySmall?.copyWith(fontSize: 12, color: Pal.muted),
       labelMedium: tt.labelMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: Pal.inkSoft),
@@ -91,6 +92,7 @@ ThemeData buildTheme() {
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Pal.line)),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Pal.accent, width: 1.5)),
       labelStyle: AppText.ui(size: 12, color: Pal.muted),
+      hintStyle: AppText.ui(size: 13, color: Pal.muted),
       suffixStyle: AppText.ui(size: 12, color: Pal.muted),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -144,6 +146,7 @@ ThemeData buildTheme() {
       color: Pal.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Pal.lineSoft)),
       textStyle: AppText.ui(size: 13),
+      labelTextStyle: WidgetStatePropertyAll(AppText.ui(size: 13.5)),
     ),
     sliderTheme: const SliderThemeData(trackHeight: 3, activeTrackColor: Pal.accent, thumbColor: Pal.accent, inactiveTrackColor: Pal.line),
   );

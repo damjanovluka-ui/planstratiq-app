@@ -75,7 +75,14 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     if (mounted) setState(_reload);
   }
 
-  void _newEmpty() => _open(store.create(Plan(name: 'Moj dom')));
+  void _newEmpty() {
+    final names = {for (final p in projects) p.name};
+    var name = 'Moj dom';
+    for (var i = 2; names.contains(name); i++) {
+      name = 'Moj dom $i';
+    }
+    _open(store.create(Plan(name: name)));
+  }
 
   void _fromTemplate(PlanTemplate t) => _open(store.create(buildTemplatePlan(t)));
 
@@ -157,8 +164,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   final _templatesKey = GlobalKey();
 
   List<ProjectMeta> get _visible {
-    final q = _query.trim().toLowerCase();
-    final l = [for (final p in projects) if (q.isEmpty || p.name.toLowerCase().contains(q)) p];
+    final q = _fold(_query.trim());
+    final l = [for (final p in projects) if (q.isEmpty || _fold(p.name).contains(q)) p];
     switch (_sort) {
       case 'name':
         l.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -168,6 +175,18 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         l.sort((a, b) => b.updated.compareTo(a.updated));
     }
     return l;
+  }
+
+  /// Pretraga ne ovisi o velikim slovima ni o kvačicama (kuca = kuća).
+  static String _fold(String s) {
+    const from = 'čćšžđ';
+    const to = 'ccszd';
+    final b = StringBuffer();
+    for (final ch in s.toLowerCase().split('')) {
+      final i = from.indexOf(ch);
+      b.write(i < 0 ? ch : to[i]);
+    }
+    return b.toString();
   }
 
   void _scrollToTemplates() {
@@ -295,7 +314,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       ]),
     ]);
     final drawing = AspectRatio(
-      aspectRatio: compact ? 1.35 : 1.2,
+      aspectRatio: compact ? 1.35 : (wide ? 1.2 : 1.6),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
