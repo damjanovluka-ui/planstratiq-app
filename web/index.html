@@ -14,6 +14,25 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Planstratiq">
+  <script>
+    // ponuda za instalaciju – gumb „Instaliraj kao aplikaciju” na početnom ekranu
+    window.psqInstall = { can: false, ev: null };
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      psqInstall.ev = e;
+      psqInstall.can = true;
+      window.dispatchEvent(new Event('psqcaninstall'));
+    });
+    window.addEventListener('appinstalled', () => { psqInstall.can = false; psqInstall.ev = null; });
+    psqInstall.go = async () => {
+      if (!psqInstall.ev) return 'no';
+      psqInstall.ev.prompt();
+      const r = await psqInstall.ev.userChoice;
+      psqInstall.ev = null;
+      psqInstall.can = false;
+      return r.outcome;
+    };
+  </script>
   <title>Planstratiq</title>
 
   <!-- Three.js r170, lokalna kopija (web/vendor/three, MIT licenca) – aplikacija ne ovisi o vanjskom CDN-u -->

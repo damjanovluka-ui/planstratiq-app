@@ -55,3 +55,34 @@ void downloadBytes(Uint8List bytes, String filename, {String mime = 'application
   a.remove();
   web.URL.revokeObjectURL(url);
 }
+
+// ---------------------------------------------------------------- instalacija (PWA)
+
+@JS('psqInstall.can')
+external bool? get _psqCanInstall;
+
+@JS('psqInstall.go')
+external JSPromise<JSString> _psqInstallGo();
+
+/// Može li se aplikacija instalirati (preglednik je ponudio instalaciju i još nije instalirana).
+bool canInstallApp() {
+  try {
+    return _psqCanInstall == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Otvori preglednikov prozor „Instaliraj Planstratiq”. Vraća 'accepted', 'dismissed' ili 'no'.
+Future<String> installApp() async {
+  try {
+    return (await _psqInstallGo().toDart).toDart;
+  } catch (_) {
+    return 'no';
+  }
+}
+
+/// Javi kad preglednik ponudi instalaciju (događaj stiže nakon učitavanja stranice).
+void onInstallAvailable(void Function() cb) {
+  web.window.addEventListener('psqcaninstall', ((web.Event _) => cb()).toJS);
+}

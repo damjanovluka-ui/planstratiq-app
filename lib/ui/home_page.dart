@@ -28,6 +28,9 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   @override
   void initState() {
+    onInstallAvailable(() {
+      if (mounted) setState(() {});
+    });
     super.initState();
     _reload();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -190,6 +193,22 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         child: Row(children: [
           const _Logo(),
           const Spacer(),
+          if (canInstallApp())
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: () async {
+                  final r = await installApp();
+                  if (!mounted) return;
+                  setState(() {});
+                  if (r == 'accepted') {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Planstratiq je instaliran – ikona je na radnoj površini i u izborniku Start.')));
+                  }
+                },
+                icon: const Icon(Icons.install_desktop_outlined, size: 18),
+                label: const Text('Instaliraj kao aplikaciju'),
+              ),
+            ),
           TextButton.icon(onPressed: _import, icon: const Icon(Icons.file_open_outlined, size: 18), label: const Text('Otvori datoteku projekta')),
         ]),
       ));
