@@ -11,6 +11,12 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const EYE = 1.65;
 const RADIUS = 0.22;
@@ -219,13 +225,30 @@ const textures = {
   }, 0.8),
   plain: () => null,
   grass: () => canvasTex('grass', 512, (g, n) => {
+    // livada: mrlje tona, vlati u više nijansi, sitno cvijeće
     const r = rnd(21);
     g.fillStyle = '#7fa65a';
     g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 26000; i++) {
-      const h = 80 + r() * 50;
-      g.fillStyle = `hsla(${h},${35 + r() * 25}%,${30 + r() * 25}%,0.55)`;
-      g.fillRect(r() * n, r() * n, 1, 2 + r() * 3);
+    for (let i = 0; i < 40; i++) {
+      const gr = g.createRadialGradient(r() * n, r() * n, 0, r() * n, r() * n, 40 + r() * 80);
+      gr.addColorStop(0, `hsla(${75 + r() * 30},40%,${30 + r() * 20}%,0.25)`);
+      gr.addColorStop(1, 'hsla(90,40%,40%,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, n, n);
+    }
+    for (let i = 0; i < 42000; i++) {
+      const h = 75 + r() * 45;
+      const x = r() * n, y = r() * n, l = 2 + r() * 6, a = -Math.PI / 2 + (r() - 0.5) * 1.1;
+      g.strokeStyle = `hsla(${h},${35 + r() * 25}%,${26 + r() * 30}%,0.6)`;
+      g.lineWidth = 0.7 + r() * 0.6;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    }
+    for (let i = 0; i < 140; i++) {
+      g.fillStyle = ['#f4f1e6', '#f2d46b', '#d9a0c8'][i % 3];
+      g.fillRect(r() * n, r() * n, 1.6, 1.6);
     }
   }, 4),
   roof: () => canvasTex('roof', 256, (g, n) => {
@@ -383,14 +406,29 @@ const textures = {
       if (off && i === k / 2 - 1) g.fillRect(1, (j * n) / k + 1, n / k - 2, n / k - 2);
     }
   }, 1.6),
-  lawn: () => canvasTex('lawn', 256, (g, n) => {
+  lawn: () => canvasTex('lawn', 512, (g, n) => {
+    // pokošeni travnjak: blage pruge košnje, tisuće vlati i pokoja djetelina
     const r = rnd(71);
     for (let i = 0; i < 4; i++) {
-      g.fillStyle = i % 2 ? '#d9d9d9' : '#eeeeee';
+      g.fillStyle = i % 2 ? '#dcdcdc' : '#ececec';
       g.fillRect(0, (i * n) / 4, n, n / 4);
     }
-    noise(g, n, 9000, 0.25, r);
-  }, 6),
+    for (let i = 0; i < 38000; i++) {
+      const x = r() * n, y = r() * n, l = 2 + r() * 5, a = -Math.PI / 2 + (r() - 0.5) * 0.9;
+      const v = 150 + Math.floor(r() * 105);
+      g.strokeStyle = `rgba(${v},${v},${v},${0.35 + r() * 0.4})`;
+      g.lineWidth = 0.6 + r() * 0.8;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    }
+    for (let i = 0; i < 60; i++) {
+      const x = r() * n, y = r() * n;
+      g.fillStyle = 'rgba(120,120,120,0.35)';
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + Math.cos(k * 2.1) * 2.2, y + Math.sin(k * 2.1) * 2.2, 2, 0, Math.PI * 2); g.fill(); }
+    }
+  }, 4),
   field: () => canvasTex('field', 256, (g, n) => {
     const r = rnd(73);
     g.fillStyle = '#e6e6e6';
@@ -553,12 +591,214 @@ function jitter(id) {
   return (h % 7) * 0.001;
 }
 // Gradi objekt u lokalnim koordinatama: središte na podu, stražnja strana na -z.
+// ------------------------------------------------------------------ drveće i grmlje
+// Krošnja = tamna jezgra + stotinjak „kartica” s teksturom lišća (alpha), pa se vide pojedinačni listovi,
+// rubovi krošnje su razigrani, a sjena je lisnata. Geometrije su u jedinici visine (1) i dijele se.
+let leafTexture = null;
+function leafTex() {
+  if (leafTexture) return leafTexture;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const r = rnd(11);
+  for (let i = 0; i < 90; i++) {
+    const a0 = r() * Math.PI * 2, rr = Math.sqrt(r()) * 96;
+    const x = 128 + Math.cos(a0) * rr, y = 128 + Math.sin(a0) * rr;
+    const L = 13 + r() * 12;
+    const v = 175 + Math.floor(r() * 80);
+    g.save();
+    g.translate(x, y);
+    g.rotate(r() * Math.PI * 2);
+    g.fillStyle = `rgb(${v - 12},${v},${v - 34})`;
+    g.beginPath();
+    g.moveTo(-L, 0);
+    g.quadraticCurveTo(0, -L * 0.5, L, 0);
+    g.quadraticCurveTo(0, L * 0.5, -L, 0);
+    g.fill();
+    g.strokeStyle = 'rgba(70,90,50,0.45)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(-L * 0.9, 0);
+    g.lineTo(L * 0.9, 0);
+    g.stroke();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.generateMipmaps = true;
+  leafTexture = t;
+  return t;
+}
+const leafMats = new Map();
+function leafMat(color) {
+  const k = rgb(color);
+  if (leafMats.has(k)) return leafMats.get(k);
+  const m = new THREE.MeshStandardMaterial({ color: k, map: leafTex(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.8 });
+  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex(), alphaTest: 0.5 });
+  const res = { m, dm };
+  leafMats.set(k, res);
+  return res;
+}
+const vcMats = new Map();
+function vcMat(color, rough = 0.95) {
+  const k = rgb(color) + '|' + rough;
+  if (!vcMats.has(k)) vcMats.set(k, new THREE.MeshStandardMaterial({ color: rgb(color), vertexColors: true, roughness: rough }));
+  return vcMats.get(k);
+}
+const paint = (geo, f) => {
+  const pos = geo.attributes.position, n = pos.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = f(pos.getX(i), pos.getY(i), pos.getZ(i), i);
+    col[i * 3] = v[0];
+    col[i * 3 + 1] = v[1];
+    col[i * 3 + 2] = v[2];
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+};
+const plantGeoCache = new Map();
+/// kind: 'tree' (listopadno), 'conifer' (crnogorica), 'column' (čempres), 'bush' (grm)
+function plantParts(kind, seed) {
+  const key = kind + ':' + seed;
+  if (plantGeoCache.has(key)) return plantGeoCache.get(key);
+  const r = rnd(seed * 7919 + 17);
+  const woods = [], cards = [], cores = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const limb = (a, b2, r0, r1) => {
+    const d = b2.clone().sub(a);
+    const geo = new THREE.CylinderGeometry(r1, r0, d.length(), 7, 1);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()));
+    geo.translate((a.x + b2.x) / 2, (a.y + b2.y) / 2, (a.z + b2.z) / 2);
+    woods.push(geo);
+  };
+  const clumps = [];
+  if (kind === 'tree') {
+    const th = 0.32 + r() * 0.08;
+    limb(new THREE.Vector3(0, -0.02, 0), new THREE.Vector3(0, th + 0.2, 0), 0.042, 0.022);
+    const nb = 4 + Math.floor(r() * 3);
+    for (let i = 0; i < nb; i++) {
+      const a = (i / nb) * Math.PI * 2 + r() * 0.7;
+      const y0 = th * (0.75 + r() * 0.3), len = 0.2 + r() * 0.12, tilt = 0.55 + r() * 0.4;
+      const s0 = new THREE.Vector3(0, y0, 0);
+      const e = s0.clone().add(new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).multiplyScalar(len));
+      limb(s0, e, 0.018, 0.008);
+      clumps.push([e.x * 1.15, e.y + 0.1 + r() * 0.06, e.z * 1.15, 0.2 + r() * 0.07]);
+    }
+    clumps.push([0, 0.76 + r() * 0.04, 0, 0.23 + r() * 0.04]);
+    clumps.push([(r() - 0.5) * 0.1, 0.56, (r() - 0.5) * 0.1, 0.27]);
+  } else if (kind === 'column') {
+    limb(new THREE.Vector3(0, -0.02, 0), new THREE.Vector3(0, 0.2, 0), 0.03, 0.02);
+    for (let y = 0.15; y < 0.95; y += 0.09) clumps.push([(r() - 0.5) * 0.04, y, (r() - 0.5) * 0.04, 0.13 * Math.sin(Math.PI * Math.min(1, (y + 0.05) / 1.02)) + 0.03]);
+  } else if (kind === 'bush') {
+    const n = 5 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, d = r() * 0.22;
+      clumps.push([Math.cos(a) * d, 0.3 + r() * 0.25, Math.sin(a) * d, 0.24 + r() * 0.08]);
+    }
+  }
+  if (kind === 'conifer') {
+    limb(new THREE.Vector3(0, -0.02, 0), new THREE.Vector3(0, 0.98, 0), 0.035, 0.008);
+    const tiers = 7;
+    for (let i = 0; i < tiers; i++) {
+      const t = i / (tiers - 1);
+      const y = 0.16 + t * 0.7, rad = 0.34 * (1 - t) + 0.05, h = 0.26 - t * 0.08;
+      const geo = new THREE.ConeGeometry(rad, h, 14, 2, true);
+      const pos = geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        if (pos.getY(k) < h / 2 - 1e-4) {
+          const f = 1 + (r() - 0.5) * 0.35;
+          pos.setX(k, pos.getX(k) * f);
+          pos.setZ(k, pos.getZ(k) * f);
+          pos.setY(k, pos.getY(k) - r() * 0.04);
+        }
+      }
+      geo.computeVertexNormals();
+      geo.rotateY(r() * Math.PI);
+      geo.translate(0, y + h / 2, 0);
+      paint(geo, (x, yy) => { const v = 0.55 + 0.45 * yy + (r() - 0.5) * 0.12; return [v, v, v]; });
+      cores.push(geo);
+    }
+  }
+  for (const [cx, cy, cz, R] of clumps) {
+    const core = new THREE.IcosahedronGeometry(R * 0.78, 1);
+    const pos = core.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      const f = 1 + (r() - 0.5) * 0.25;
+      pos.setXYZ(k, pos.getX(k) * f, pos.getY(k) * f, pos.getZ(k) * f);
+    }
+    core.computeVertexNormals();
+    core.translate(cx, cy, cz);
+    paint(core, () => [0.42, 0.45, 0.4]);
+    cores.push(core);
+    const n = Math.round(30 * (R / 0.2) ** 2) + 8;
+    for (let i = 0; i < n; i++) {
+      const u = r() * 2 - 1, th = r() * Math.PI * 2, rr = R * (0.65 + 0.4 * Math.cbrt(r()));
+      const s2 = Math.sqrt(1 - u * u);
+      const px = cx + Math.cos(th) * s2 * rr, py = cy + u * rr * 0.9, pz = cz + Math.sin(th) * s2 * rr;
+      const sz = R * (0.75 + r() * 0.5);
+      const q = new THREE.PlaneGeometry(sz, sz);
+      q.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * Math.PI, r() * Math.PI, r() * Math.PI)));
+      q.translate(px, py, pz);
+      const light = clamp(0.62 + 0.4 * ((py - 0.25) / 0.75) + (u > 0 ? 0.08 : -0.06) + (r() - 0.5) * 0.14, 0.4, 1);
+      paint(q, () => [light * (0.95 + r() * 0.05), light, light * (0.9 + r() * 0.08)]);
+      cards.push(q);
+    }
+  }
+  const res = {
+    wood: woods.length ? mergeGeometries(woods) : null,
+    leaves: cards.length ? mergeGeometries(cards) : null,
+    core: cores.length ? mergeGeometries(cores) : null,
+  };
+  for (const g of Object.values(res)) if (g) g.userData.shared = true;
+  plantGeoCache.set(key, res);
+  return res;
+}
+/// Biljka kao skupina mreža (za katalog): boja lišća = color.
+function plantMeshes(kind, seed, color, sx, sy, sz) {
+  const p = plantParts(kind, seed);
+  const out = [];
+  if (p.wood) out.push(new THREE.Mesh(p.wood, mat(0x5b4634, { roughness: 1 })));
+  if (p.core) out.push(new THREE.Mesh(p.core, vcMat(kind === 'conifer' ? color : darker(color, 0.1))));
+  if (p.leaves) {
+    const lm = leafMat(lighter(color, 0.12));
+    const m = new THREE.Mesh(p.leaves, lm.m);
+    m.customDepthMaterial = lm.dm;
+    m.userData.noAO = true;
+    out.push(m);
+  }
+  for (const m of out) {
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+  }
+  return out;
+}
+
+// Kvadri s blago zaobljenim bridovima: rubovi hvataju svjetlo pa namještaj izgleda kao pravi, a ne kao kocka.
+// Geometrije se dijele (ista mjera = ista geometrija); tanke ploče i staklo ostaju oštri.
+const boxGeoCache = new Map();
+function boxGeo(w, h, d, opts) {
+  const mn = Math.min(w, h, d);
+  if (mn < 0.012 || (opts && opts.glass) || Math.max(w, h, d) > 12) return new THREE.BoxGeometry(w, h, d);
+  const r = Math.min(0.018, mn * 0.22);
+  const key = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
+  let g = boxGeoCache.get(key);
+  if (!g) {
+    if (boxGeoCache.size > 6000) boxGeoCache.clear();
+    g = new RoundedBoxGeometry(w, h, d, 2, r);
+    g.userData.shared = true;
+    boxGeoCache.set(key, g);
+  }
+  return g;
+}
+
 function buildItem(it, g, loader) {
   const W = it.w, D = it.d, H = it.h;
   const color = it.color;
   let tgt = g;
   const b = (w, h, d, x, y, z, c = color, opts) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.002), Math.max(h, 0.002), Math.max(d, 0.002)), mat(c, opts));
+    const m = new THREE.Mesh(boxGeo(Math.max(w, 0.002), Math.max(h, 0.002), Math.max(d, 0.002), opts), mat(c, opts));
     m.position.set(x, y, z);
     m.castShadow = h > 0.03;
     m.receiveShadow = true;
@@ -1538,22 +1778,11 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'tree': {
-      const trunkH = H * 0.42;
-      cyl(W * 0.035, W * 0.055, trunkH, 0, trunkH / 2, 0, 0x6b4a2f, 10);
-      const r = rnd(Math.floor(W * 97));
-      for (let i = 0; i < 7; i++) {
-        const rr = W * (0.26 + r() * 0.12);
-        sphere(rr, (r() - 0.5) * W * 0.45, trunkH + (H - trunkH) * (0.3 + r() * 0.4), (r() - 0.5) * W * 0.45, i % 2 ? color : lighter(color, 0.12), 0.9);
-      }
+      for (const m of plantMeshes('tree', Math.floor(W * 97) % 5, color, W / 0.8, H, W / 0.8)) tgt.add(m);
       break;
     }
     case 'cypress': {
-      cyl(0.06, 0.08, 0.5, 0, 0.25, 0, 0x5a3e28, 8);
-      const c = new THREE.Mesh(new THREE.SphereGeometry(W / 2, 18, 18), mat(color, { roughness: 1 }));
-      c.scale.y = (H - 0.3) / W;
-      c.position.y = 0.3 + (H - 0.3) / 2;
-      c.castShadow = true;
-      g.add(c);
+      for (const m of plantMeshes('column', Math.floor(H * 13) % 3, color, W / 0.32, H, W / 0.32)) tgt.add(m);
       break;
     }
     case 'hedge': {
@@ -2099,14 +2328,14 @@ function buildItem(it, g, loader) {
     }
     case 'shrub':
     case 'shrub_flower': {
-      const r = rnd(Math.floor(W * 71 + H * 17 + (color % 101)));
-      const n = 7 + Math.floor(W * 4);
-      for (let i = 0; i < n; i++) {
-        const a = r() * Math.PI * 2, s = r() * 0.35;
-        const rr = Math.min(W, D) * (0.25 + r() * 0.15);
-        sphere(rr, Math.cos(a) * s * W, H * (0.35 + r() * 0.35), Math.sin(a) * s * D, i % 3 ? color : (i % 2 ? lighter(color, 0.18) : darker(color, 0.15)), 0.85);
+      for (const m of plantMeshes('bush', Math.floor(W * 71 + H * 17) % 4, color, W / 0.95, H / 0.62, D / 0.95)) tgt.add(m);
+      if (it.shape === 'shrub_flower') {
+        const r = rnd(Math.floor(W * 71 + H * 17));
+        for (let i = 0; i < 26; i++) {
+          const a = r() * Math.PI * 2, u = r();
+          sphere(0.028 + r() * 0.015, Math.cos(a) * W * 0.36 * Math.sqrt(1 - u * u), H * (0.5 + u * 0.42), Math.sin(a) * D * 0.36 * Math.sqrt(1 - u * u), [0xd94f8c, 0xe87aa8, 0xf2f0f6][i % 3], 0.8);
+        }
       }
-      if (it.shape === 'shrub_flower') for (let i = 0; i < 14; i++) sphere(0.035, (r() - 0.5) * W * 0.8, H * (0.55 + r() * 0.35), (r() - 0.5) * D * 0.8, 0xd94f8c);
       break;
     }
     case 'fountain': {
@@ -2238,7 +2467,9 @@ class Engine {
     scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(0xfff1dc, 2.6));
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const hq = !matchMedia('(pointer: coarse)').matches;
+    this.hq = hq;
+    sun.shadow.mapSize.set(hq ? 4096 : 2048, hq ? 4096 : 2048);
     sun.shadow.bias = -0.0003;
     sun.shadow.normalBias = 0.025;
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
@@ -2721,7 +2952,7 @@ class Engine {
   }
 
   screenshot() {
-    this.renderer.render(this.scene, this.camera);
+    this._render();
     return this.renderer.domElement.toDataURL('image/png');
   }
 
@@ -2774,7 +3005,7 @@ class Engine {
     tr.render(sc, cam);
     const url = tr.domElement.toDataURL('image/png');
     sc.remove(g);
-    g.traverse((o) => o.geometry?.dispose());
+    g.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
     return url;
   }
 
@@ -2787,6 +3018,50 @@ class Engine {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.composer) this.composer.setSize(w, h);
+  }
+
+  /// Sjenčanje u kutovima i pregibima (ambient occlusion) – na računalu; ako je prespor, isključi se sam.
+  _setupPost() {
+    if (!this.hq || this.composer) return;
+    try {
+      const r = this.renderer;
+      const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+      const c = new EffectComposer(r, rt);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      const ao = new GTAOPass(this.scene, this.camera, 1, 1);
+      ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.2, thickness: 1.2, scale: 1.25, samples: 12, distanceFallOff: 1 });
+      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+      ao.blendIntensity = 0.9;
+      c.addPass(ao);
+      c.addPass(new OutputPass());
+      this.composer = c;
+      this.gtao = ao;
+      this.aoOn = true;
+      this._perf = { t: 0, n: 0, skip: 2 };
+      this._resize();
+    } catch (e) {
+      console.warn('AO nije dostupan', e);
+      this.composer = null;
+    }
+  }
+
+  _render(dt = 0) {
+    if (this.composer && this.aoOn) {
+      this.composer.render(dt);
+      // ako je prosječno ispod ~24 sl/s tijekom 3 s, ugasi AO (slabija grafička kartica)
+      const pf = this._perf;
+      if (pf && dt > 0 && (pf.skip -= dt) < 0) {
+        pf.t += dt;
+        pf.n++;
+        if (pf.t > 3) {
+          if (pf.t / pf.n > 0.042) { this.aoOn = false; console.info('AO isključen zbog brzine'); }
+          this._perf = null;
+        }
+      }
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   _updateHint() {
@@ -2837,7 +3112,7 @@ class Engine {
   }
 
   _clearWorld() {
-    this.world.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    this.world.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
     this.world.clear();
     this.colliders = [];
     this.ceilings = [];
@@ -4045,18 +4320,47 @@ class Engine {
     body.position.y = H / 2;
     body.castShadow = body.receiveShadow = true;
     grp.add(body);
-    // prozori (noću svijetle)
-    const win = new THREE.MeshStandardMaterial({ color: 0x33404b, roughness: 0.2, emissive: 0xffcf8f, emissiveIntensity: 0 });
+    // cokl
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.45, d + 0.06), mat(darker(walls, 0.35), { tex: 'plaster', roughness: 1 }));
+    plinth.position.y = 0.225;
+    plinth.receiveShadow = true;
+    grp.add(plinth);
+    // prozori (noću svijetle) s okvirom, klupčicom i ponekad škurama
+    const win = new THREE.MeshStandardMaterial({ color: 0x33404b, roughness: 0.15, metalness: 0.2, emissive: 0xffcf8f, emissiveIntensity: 0 });
     this.nightMats.push({ m: win, e: 0.9 * (0.4 + r() * 0.6) });
+    const frameM = mat([0xf4f4f2, 0xf4f4f2, 0x3f4347, 0x7a5236][Math.floor(r() * 4)], { roughness: 0.5 });
+    const shutters = r() < 0.45 ? mat([0x5e7a55, 0x6b4a33, 0x8a9a9c, 0x3f4347][Math.floor(r() * 4)], { tex: 'slats', roughness: 0.8 }) : null;
+    const sillM = mat(0xd8d4cc, { roughness: 0.7 });
+    const streetZ = h.across ? -1 : 1;
+    const nWin = Math.max(2, Math.floor(w / 2.6));
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; grp.add(o); return o; };
+    const gFrame = new THREE.BoxGeometry(1.22, 1.42, 0.07), gGlass = new THREE.BoxGeometry(1.06, 1.26, 0.04), gMul = new THREE.BoxGeometry(0.05, 1.26, 0.05);
+    const gSill = new THREE.BoxGeometry(1.36, 0.05, 0.2), gSh = new THREE.BoxGeometry(0.6, 1.42, 0.04);
+    const doorI = Math.floor(nWin / 2);
+    const xAt = (i) => -w / 2 + 1.3 + i * ((w - 2.6) / Math.max(1, nWin - 1));
     for (let f = 0; f < floors; f++) {
-      for (let i = 0; i < Math.floor(w / 2.6); i++) {
-        const x = -w / 2 + 1.3 + i * ((w - 2.6) / Math.max(1, Math.floor(w / 2.6) - 1));
+      for (let i = 0; i < nWin; i++) {
+        const x = xAt(i);
         for (const sz of [-1, 1]) {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.04), win);
-          m.position.set(x, f * 2.9 + 1.55, sz * (d / 2 + 0.02));
-          grp.add(m);
+          if (f === 0 && sz === streetZ && i === doorI) continue; // ulazna vrata
+          const z = sz * (d / 2);
+          const y = f * 2.9 + 1.55;
+          add(gFrame, frameM, x, y, z + sz * 0.01);
+          add(gGlass, win, x, y, z + sz * 0.03);
+          add(gMul, frameM, x, y, z + sz * 0.05);
+          add(gSill, sillM, x, y - 0.73, z + sz * 0.08);
+          if (shutters) for (const sx of [-1, 1]) add(gSh, shutters, x + sx * 0.92, y, z + sz * 0.04);
         }
       }
+    }
+    // ulazna vrata s nadstrešnicom i stubom
+    {
+      const x = xAt(doorI);
+      const z = streetZ * (d / 2);
+      add(new THREE.BoxGeometry(1.2, 2.3, 0.08), frameM, x, 1.25, z + streetZ * 0.01);
+      add(new THREE.BoxGeometry(1.0, 2.15, 0.06), mat([0x6b4a33, 0x3f4347, 0x2f4a5e, 0x8c3b2a][Math.floor(r() * 4)], { tex: 'slats', roughness: 0.6 }), x, 1.175, z + streetZ * 0.04);
+      add(new THREE.BoxGeometry(1.8, 0.12, 0.9), mat(0xc9c1b2, { tex: 'stone' }), x, 0.06, z + streetZ * 0.45);
+      add(new THREE.BoxGeometry(1.8, 0.08, 1.0), mat(roofC, { roughness: 0.7 }), x, 2.65, z + streetZ * 0.5);
     }
     // dvostrešni krov
     const pitch = 0.6, ov = 0.5;
@@ -4067,7 +4371,35 @@ class Engine {
     roof.position.set(-w / 2 - ov, H - ov * pitch, 0);
     roof.castShadow = true;
     grp.add(roof);
+    // oluci, zabatne daske i dimnjak
+    const gut = mat(0x8a8d8f, { metalness: 0.5, roughness: 0.4 });
+    for (const sz of [-1, 1]) {
+      const g2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, w + 2 * ov, 10), gut);
+      g2.rotation.z = Math.PI / 2;
+      g2.position.set(0, H - ov * pitch - 0.02, sz * (d / 2 + ov - 0.04));
+      g2.castShadow = true;
+      grp.add(g2);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, H - ov * pitch, 8), gut);
+      pipe.position.set(sz * (w / 2 - 0.15), (H - ov * pitch) / 2, sz * (d / 2 + 0.08));
+      grp.add(pipe);
+    }
+    const bargeL = Math.hypot(d / 2 + ov, rise);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, bargeL), mat(darker(roofC, 0.3), { roughness: 0.8 }));
+      bd.position.set(sx * (w / 2 + ov), H - ov * pitch + rise / 2 - 0.04, (sz * (d / 2 + ov)) / 2);
+      bd.rotation.x = sz * Math.atan2(rise, d / 2 + ov);
+      grp.add(bd);
+    }
+    const chH = rise + 0.9;
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.55, chH, 0.55), mat(r() < 0.5 ? walls : 0x9a5a44, { tex: r() < 0.5 ? 'plaster' : 'brick', roughness: 0.95 }));
+    ch.position.set(w * (r() - 0.5) * 0.6, H - ov * pitch + chH / 2, -d * 0.12);
+    ch.castShadow = true;
+    grp.add(ch);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.7), mat(0x5a5a5a));
+    cap.position.set(ch.position.x, ch.position.y + chH / 2 + 0.035, ch.position.z);
+    grp.add(cap);
     // vrt: drvo ili dva
+
     for (let k = 0; k < 2; k++) {
       const ta = h.a0 + 2 + r() * (lotW - 4);
       const to = h.across ? h.front + setback + d + 3 + r() * 6 : h.front - setback - d - 3 - r() * 6;
@@ -4082,37 +4414,48 @@ class Engine {
 
   _trees(G, list) {
     if (!list.length) return;
-    const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 6);
-    const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    const coneGeo = new THREE.ConeGeometry(1, 1, 8);
-    const trunks = new THREE.InstancedMesh(trunkGeo, mat(0x5e4a36, { roughness: 1 }), list.length);
-    const crowns = new THREE.InstancedMesh(crownGeo, mat(0xffffff, { roughness: 1 }), list.length);
-    const cones = new THREE.InstancedMesh(coneGeo, mat(0x3e5f34, { roughness: 1 }), list.length);
+    // 3 oblika listopadnog drveća + crnogorica; svaki oblik = instancirane mreže (drvo, jezgra, lišće)
+    const kinds = [['tree', 0], ['tree', 1], ['tree', 2], ['conifer', 0]];
+    const groups = kinds.map(() => []);
+    for (const t of list) {
+      const conifer = !t.st && t.k > 0.75;
+      groups[conifer ? 3 : Math.floor((t.k * 997) % 3)].push(t);
+    }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
     const col = new THREE.Color();
-    let nc = 0, nk = 0;
-    list.forEach((t, i) => {
-      const s = t.s * 4;
-      const conifer = !t.st && t.k > 0.75;
-      m4.compose(pos.set(t.x, s * 0.25, t.z), q.identity(), sc.set(s * 0.12, s * 0.5, s * 0.12));
-      trunks.setMatrixAt(i, m4);
-      if (conifer) {
-        m4.compose(pos.set(t.x, s * 0.25 + s * 0.55, t.z), q.identity(), sc.set(s * 0.32, s * 1.2, s * 0.32));
-        cones.setMatrixAt(nk++, m4);
-      } else {
-        q.setFromEuler(new THREE.Euler(0, t.k * 6, 0));
-        m4.compose(pos.set(t.x, s * 0.5 + s * 0.3, t.z), q, sc.set(s * 0.42, s * 0.38, s * 0.42));
-        crowns.setMatrixAt(nc, m4);
-        crowns.setColorAt(nc++, col.setHSL(0.25 + t.k * 0.07, 0.45 + t.k * 0.2, 0.17 + t.k * 0.08));
+    kinds.forEach(([kind, seed], gi) => {
+      const L = groups[gi];
+      if (!L.length) return;
+      const p = plantParts(kind, seed);
+      const lm = leafMat(0xffffff);
+      const meshes = [];
+      if (p.wood) meshes.push(['w', new THREE.InstancedMesh(p.wood, mat(0x5b4634, { roughness: 1 }), L.length)]);
+      if (p.core) meshes.push(['c', new THREE.InstancedMesh(p.core, vcMat(0xffffff), L.length)]);
+      if (p.leaves) {
+        const lf = new THREE.InstancedMesh(p.leaves, lm.m, L.length);
+        lf.customDepthMaterial = lm.dm;
+        lf.userData.noAO = true;
+        meshes.push(['l', lf]);
+      }
+      L.forEach((t, i) => {
+        const s = t.s * 4 * 1.2;
+        const w = kind === 'conifer' ? s * 0.8 : s * (0.85 + (t.k % 0.1));
+        q.setFromEuler(new THREE.Euler(0, t.k * 40, 0));
+        m4.compose(pos.set(t.x, 0, t.z), q, sc.set(w, s, w));
+        if (kind === 'conifer') col.setHSL(0.3 + ((t.k * 7) % 1) * 0.04, 0.42, 0.11 + ((t.k * 5) % 1) * 0.05);
+        else col.setHSL(0.22 + ((t.k * 7) % 1) * 0.08, 0.42 + ((t.k * 3) % 1) * 0.2, 0.3 + ((t.k * 5) % 1) * 0.08);
+        for (const [k, m] of meshes) {
+          m.setMatrixAt(i, m4);
+          if (k !== 'w') m.setColorAt(i, col);
+        }
+      });
+      for (const [, m] of meshes) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        G.add(m);
       }
     });
-    crowns.count = nc;
-    cones.count = nk;
-    for (const m of [trunks, crowns, cones]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      G.add(m);
-    }
   }
 
   // ------------------------------------------------------------------ krov
@@ -5257,7 +5600,10 @@ class Engine {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
     }
-    if (this.container && this.container.isConnected) this.renderer.render(this.scene, this.camera);
+    if (this.container && this.container.isConnected) {
+      if (!this.composer && this.hq) this._setupPost();
+      this._render(dt);
+    }
   }
 }
 
