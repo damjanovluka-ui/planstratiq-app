@@ -70,6 +70,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 
 **3D**
 - Zidovi s otvorima, fasada, podovi s teksturama (parket, laminat, pločice, kamen, beton, tepison), nebo, sjene.
+- **Kvaliteta prikaza**: namještaj ima blago zaobljene bridove koji hvataju svjetlo; na računalu sjenčanje kutova i pregiba (ambient occlusion, sam se isključi na sporijoj grafici) i oštrije sjene; drveće i grmlje s lišćem (lisnata sjena), susjedne kuće s okvirima prozora, klupčicama, škurama, vratima, olucima i dimnjakom, travnjak i livada s vlatima.
 - Doba dana (položaj sunca), snimka prikaza kao slika.
 - **Krov koji prati obris kuće** (i L, T, U tlocrte): dvostrešni, četverostrešni, jednostrešni ili ravni s atikom; nagib, prepust, boja pokrova i smjer sljemena. Zabati se sami zatvaraju zidom.
 - **Slobodno kretanje izvana**: kotačić zumira prema mjestu ispod miša (ne u središte), a kad dođeš blizu, nosi te dalje naprijed; desni klik ili Shift + povlačenje pomiče pogled, W A S D (i strelice kad ništa nije odabrano) vode po cijeloj okolini, Shift brže.
