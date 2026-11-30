@@ -4,7 +4,7 @@ Web aplikacija za planiranje kuće ili stana: nacrtaj tlocrt (ili ga precrtaj sa
 pomiči zidove dok mjere ne sjednu, opremi prostorije namještajem stvarnih dimenzija i prošeći
 kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 
-**Otvori aplikaciju:** https://franpet312.github.io/planstratiq/
+**Otvori aplikaciju:** https://damjanovluka-ui.github.io/planstratiq-app/
 
 ## Što sve radi
 
@@ -126,8 +126,8 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 Potrebno: Flutter SDK (stable) i Chrome.
 
 ```bash
-git clone https://github.com/franpet312/planstratiq
-cd planstratiq
+git clone https://github.com/damjanovluka-ui/planstratiq-app
+cd planstratiq-app
 flutter create . --platforms web --project-name planstratiq   # samo prvi put; NE prepisuj web/index.html
 flutter pub get
 flutter run -d chrome
