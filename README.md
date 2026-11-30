@@ -103,6 +103,15 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - **Popis za kupnju po trgovinama** (cijela kuća): isti proizvodi zbrojeni u količine, zbroj po trgovini i ukupno, poveznica na svaki proizvod; preuzimanje kao CSV i kao list u PDF-u.
 - Izvoz: tlocrt kao PNG s natpisnim poljem, troškovnik kao CSV (Excel), projekt kao datoteka.
 
+## Sučelje
+
+- **Početna**: gornja traka (Otvori datoteku, Instaliraj kao aplikaciju kad preglednik to nudi, Novi projekt), uvod s animiranim nacrtom i brzim radnjama (novi projekt, učitaj nacrt, predlošci), kratki vodič u tri koraka, projekti s **pretragom** (ne ovisi o velikim slovima ni kvačicama), **poretkom** (zadnje uređeni, naziv, površina) i praznim stanjima, te predlošci.
+- Kartice projekata imaju izbornik s ikonama (otvori, preimenuj, kopija, spremi kao datoteku, obriši); novi projekti dobivaju jedinstven naziv (Moj dom, Moj dom 2…).
+- **Uređivač**: zaglavlje s nazivom i stanjem spremanja (ikona oblačića; crveno kad nema mjesta), prebacivanje Tlocrt / Oboje / 3D, etaže, poništi/ponovi; desni panel s karticama Katalog, Svojstva i Pregled.
+- **Prilagodljivo**: računalo, tablet i mobitel bez vodoravnog pomicanja; na užim ekranima donja traka otvara panele kao listove, „Ponovi” je u izborniku, predlošci su popis.
+- Fontovi (Archivo, Archivo Narrow, OFL) su u aplikaciji (`assets/fonts`), pa sučelje izgleda isto i bez interneta. Zajednički tokeni za razmake, radijuse i sjene u `lib/app/theme.dart`.
+- Može se instalirati kao aplikacija (PWA): ikona na radnoj površini, otvara se u vlastitom prozoru.
+
 ## Prečaci
 
 | Tipka | Radnja |
