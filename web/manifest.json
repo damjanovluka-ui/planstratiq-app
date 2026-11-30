@@ -1,0 +1,20 @@
+{
+  "name": "Planstratiq – planiranje kuće",
+  "short_name": "Planstratiq",
+  "description": "Nacrtaj tlocrt, opremi ga namještajem i prošeći kroz svoj budući dom u 3D-u.",
+  "lang": "hr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#f4f3ef",
+  "theme_color": "#0e6b66",
+  "orientation": "any",
+  "categories": ["productivity", "design", "lifestyle"],
+  "icons": [
+    { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
