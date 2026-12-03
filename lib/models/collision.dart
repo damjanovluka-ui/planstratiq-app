@@ -294,6 +294,28 @@ Resolved resolveItem(Plan plan, PlacedItem it, Offset want, {double? rot, double
     hits.add(by!);
     p += push;
   }
+  // zapelo između dvije prepreke (npr. prozor s jedne, TV s druge strane): traži najbliže slobodno mjesto.
+  // Zidni predmeti ostaju na zidu – traže samo lijevo/desno uz zid.
+  final me0 = itemObb(it, want, rot)!;
+  bool slopeOk(Obb o) {
+    if (!slopeCheck) return true;
+    for (final q in _samples(o)) {
+      final c = ceilingAt(q);
+      if (c != null && c < top - 1e-3) return false;
+    }
+    return true;
+  }
+
+  final dirs = isWallMounted(it.shape)
+      ? [me0.ux, -me0.ux]
+      : [for (var k = 0; k < 16; k++) Offset(math.cos(k * math.pi / 8), math.sin(k * math.pi / 8))];
+  for (var d = 0.05; d <= 3.0; d += 0.05) {
+    for (final dir in dirs) {
+      final q = want + dir * d;
+      final o = itemObb(it, q, rot)!;
+      if (obstacles.every((ob) => separation(o, ob.obb) == null) && slopeOk(o)) return Resolved(q, hits);
+    }
+  }
   return Resolved(null, hits);
 }
 
