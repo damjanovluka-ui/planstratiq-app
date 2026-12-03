@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import 'catalog.dart';
 import 'geometry.dart';
 import 'plan.dart';
+import 'stairs.dart';
 
 /// Sudaranje objekata na tlocrtu: namještaj ne ulazi u zidove ni u drugi namještaj.
 ///
@@ -45,6 +46,48 @@ String collisionLayer(String shape) {
   if (topShapes.contains(shape)) return 'top';
   return 'floor';
 }
+
+/// Visina donjeg ruba objekta od poda etaže (m): zidni i stropni objekti ne stoje na podu.
+double mountBase(String shape, double h, {double ceil = 2.6}) {
+  if (ceilingShapes.contains(shape)) return math.max(0, ceil - h);
+  final e = electricWall[shape];
+  if (e != null) return e - 0.04;
+  switch (shape) {
+    case 'wall_lamp' || 'ac_indoor' || 'boiler':
+      return 1.4;
+    case 'water_manifold':
+      return 0.35;
+    case 'curtain' || 'curtain_sheer':
+      return math.max(0.0, ceil - 0.06 - h);
+    case 'wall_cabinet':
+      return 1.45;
+    case 'hood':
+      return 1.55;
+    case 'mirror_cabinet':
+      return 1.15;
+    case 'wall_shelf':
+      return 1.35;
+    case 'wall_clock':
+      return 1.9 - h / 2;
+    case 'wall_art':
+      return 1.5 - h / 2;
+    case 'mirror_round':
+      return math.max(1.0, 1.55 - h / 2);
+    case 'mirror':
+      return math.max(0.95, 1.55 - h / 2);
+  }
+  return 0;
+}
+
+/// Visinski raspon objekta [od, do] u m od poda etaže.
+(double, double) itemSpan(PlacedItem it, {double ceil = 2.6}) {
+  final b = mountBase(it.shape, it.h, ceil: ceil);
+  return (b, b + math.max(it.h, 0.005));
+}
+
+/// Pričvršćen na zid (provjerava se i preklapanje s prozorima i vratima u zidu).
+bool isWallMounted(String shape) =>
+    wallDecorShapes.contains(shape) || electricWall.containsKey(shape) || const {'wall_lamp', 'ac_indoor', 'boiler'}.contains(shape);
 
 const _tuckable = {'chair', 'stool', 'pouf'};
 const _tuckInto = {'table', 'table_round', 'island', 'kitchen', 'vanity'};
@@ -105,63 +148,163 @@ Offset? separation(Obb a, Obb b, {double eps = 0.004}) {
   return mtv;
 }
 
-bool _pairExempt(PlacedItem a, PlacedItem b) {
+bool _pairExempt(PlacedItem a, PlacedItem b, double ceil) {
   if (isFloorLike(a.shape) || isFloorLike(b.shape)) return true;
-  final la = collisionLayer(a.shape), lb = collisionLayer(b.shape);
-  if (la == 'decor' || lb == 'decor') return true; // zidna dekoracija smije iznad namještaja i preko drugih ukrasa
-  if (la != lb) {
-    // stolna lampa smije na stol/komodu, ali ne u kauč ili krevet
-    if (la == 'top') return surfaceShapes.contains(b.shape);
-    if (lb == 'top') return surfaceShapes.contains(a.shape);
-    return true; // strop/zid/pod se međusobno ne diraju
-  }
   if (a.shape == 'carport' || b.shape == 'carport') return true;
+  final la = collisionLayer(a.shape), lb = collisionLayer(b.shape);
+  // stropna rasvjeta i instalacije sudaraju se samo međusobno
+  for (final l in const ['ceiling', 'electric']) {
+    if (la == l || lb == l) return la != lb;
+  }
+  // stolna lampa i ukrasi smiju na stol/komodu, ali ne u kauč ili krevet
+  if (la == 'top' && lb != 'top') return surfaceShapes.contains(b.shape);
+  if (lb == 'top' && la != 'top') return surfaceShapes.contains(a.shape);
+  // zavjese su od tkanine: smetaju samo drugim zidnim stvarima, ne namještaju
+  final ca = a.shape.startsWith('curtain'), cb = b.shape.startsWith('curtain');
+  if ((ca && lb == 'floor') || (cb && la == 'floor')) return true;
   if (_tuckable.contains(a.shape) && _tuckInto.contains(b.shape)) return true;
   if (_tuckable.contains(b.shape) && _tuckInto.contains(a.shape)) return true;
+  // pod, zid i zidna dekoracija: sudar samo ako se preklapaju i po visini
+  // (ogledalo iznad umivaonika, gornji element iznad radne ploče, slika iznad kauča – može)
+  if (la != 'top') {
+    final (a0, a1) = itemSpan(a, ceil: ceil), (b0, b1) = itemSpan(b, ceil: ceil);
+    if (a1 <= b0 + 0.01 || b1 <= a0 + 0.01) return true;
+  }
   return false;
 }
 
+/// Što je zaustavilo objekt (za poruku korisniku).
+enum Blocker { wall, item, opening, stairwell, slope }
+
+/// Prepreka s vrstom.
+class Obstacle {
+  Obstacle(this.obb, this.kind, [this.name]);
+  final Obb obb;
+  final Blocker kind;
+  final String? name;
+}
+
 /// Prepreke s kojima se objekt sudara na aktivnoj etaži.
-List<Obb> obstaclesFor(Plan plan, PlacedItem it) {
-  final out = <Obb>[];
+List<Obb> obstaclesFor(Plan plan, PlacedItem it, {double? ceil}) => [for (final o in obstaclesOf(plan, it, ceil: ceil)) o.obb];
+
+List<Obstacle> obstaclesOf(Plan plan, PlacedItem it, {double? ceil}) {
+  final hc = ceil ?? plan.level.height;
+  final out = <Obstacle>[];
   for (final w in plan.walls) {
-    out.add(wallObb(plan, w));
+    out.add(Obstacle(wallObb(plan, w), Blocker.wall));
   }
   for (final o in plan.items) {
-    if (o.id == it.id || _pairExempt(it, o)) continue;
+    if (o.id == it.id || _pairExempt(it, o, hc)) continue;
     final ob = itemObb(o);
-    if (ob != null) out.add(ob);
+    if (ob != null) out.add(Obstacle(ob, Blocker.item, o.name));
+  }
+  final layer = collisionLayer(it.shape);
+  // zidni predmeti ne smiju preko prozora i vrata (zavjese smiju – zato i postoje)
+  if (isWallMounted(it.shape) && !it.shape.startsWith('curtain')) {
+    final (z0, z1) = itemSpan(it, ceil: hc);
+    for (final op in plan.openings) {
+      final w = plan.wallById(op.wallId);
+      if (w == null) continue;
+      if (z1 <= op.sill + 0.02 || z0 >= op.sill + op.height - 0.02) continue;
+      final a = plan.nodePos(w.a), b = plan.nodePos(w.b);
+      final v = b - a;
+      final len = v.distance;
+      if (len < 1e-6) continue;
+      final ux = v / len;
+      out.add(Obstacle(
+        Obb.axes(a + ux * (op.t * len), op.width / 2 + 0.03, w.thickness / 2 + 1.0, ux, Offset(-ux.dy, ux.dx)),
+        Blocker.opening,
+        op.type == OpeningType.window ? 'prozor' : 'vrata',
+      ));
+    }
+  }
+  // na katu: otvor stubišta s etaže ispod (namještaj ne može stajati iznad praznine)
+  if (layer == 'floor' && !isFloorLike(it.shape) && !stairShapes.contains(it.shape)) {
+    final i = plan.levels.indexOf(plan.level);
+    if (i > 0) {
+      final below = plan.levels[i - 1];
+      for (final s in below.items) {
+        if (!stairShapes.contains(s.shape)) continue;
+        out.add(Obstacle(Obb(s.pos, s.w / 2 - 0.02, s.d / 2 - 0.02, s.rotation), Blocker.stairwell, 'otvor stubišta'));
+      }
+    }
   }
   return out;
 }
 
-/// Prva pozicija blizu [want] na kojoj se objekt ni s čim ne preklapa, ili null.
-Offset? resolveItemPos(Plan plan, PlacedItem it, Offset want, {double? rot}) {
-  final obstacles = obstaclesFor(plan, it);
+/// Rezultat razrješavanja: mjesto (ili null ako nema slobodnog) i što je objekt guralo.
+class Resolved {
+  Resolved(this.pos, this.blockers);
+  final Offset? pos;
+  final Set<Blocker> blockers;
+}
+
+/// Točke otiska objekta za provjeru kosog stropa (kutovi, sredine stranica, središte).
+List<Offset> _samples(Obb o) => [
+      for (final kx in const [-1.0, 0.0, 1.0])
+        for (final kz in const [-1.0, 0.0, 1.0]) o.c + o.ux * (o.hw * kx * 0.98) + o.uz * (o.hd * kz * 0.98)
+    ];
+
+/// Najbliže slobodno mjesto uz razloge; [ceilingAt] (potkrovlje) gura visoke objekte od niskog kosog stropa.
+Resolved resolveItem(Plan plan, PlacedItem it, Offset want, {double? rot, double? Function(Offset)? ceilingAt}) {
+  final obstacles = obstaclesOf(plan, it);
+  final hits = <Blocker>{};
+  final slopeCheck = ceilingAt != null && collisionLayer(it.shape) == 'floor' && !isFloorLike(it.shape) && !stairShapes.contains(it.shape);
+  final top = itemSpan(it).$2;
   var p = want;
-  for (var iter = 0; iter < 10; iter++) {
+  for (var iter = 0; iter < 14; iter++) {
     final me = itemObb(it, p, rot);
-    if (me == null) return p;
+    if (me == null) return Resolved(p, hits);
     Offset? push;
     var pushLen = 0.0;
+    Blocker? by;
     for (final ob in obstacles) {
-      final s = separation(me, ob);
+      final s = separation(me, ob.obb);
       if (s != null && s.distance > pushLen) {
         push = s;
         pushLen = s.distance;
+        by = ob.kind;
       }
     }
-    if (push == null) return p;
+    if (push == null && slopeCheck) {
+      // najniža točka ispod kosog stropa: gurni objekt prema višem dijelu (smjer porasta visine)
+      double worst = 0;
+      Offset? at;
+      for (final q in _samples(me)) {
+        final c = ceilingAt(q);
+        if (c != null && top - c > worst + 1e-4) {
+          worst = top - c;
+          at = q;
+        }
+      }
+      if (at != null) {
+        const e = 0.05;
+        final gx = (ceilingAt(at + const Offset(e, 0)) ?? 9) - (ceilingAt(at - const Offset(e, 0)) ?? 9);
+        final gy = (ceilingAt(at + const Offset(0, e)) ?? 9) - (ceilingAt(at - const Offset(0, e)) ?? 9);
+        final g = Offset(gx, gy) / (2 * e);
+        final gl = g.distance;
+        if (gl > 0.05) {
+          push = g / gl * math.min(0.5, worst / gl + 0.01);
+          by = Blocker.slope;
+        }
+      }
+    }
+    if (push == null) return Resolved(p, hits);
+    hits.add(by!);
     p += push;
   }
-  return null;
+  return Resolved(null, hits);
 }
+
+/// Prva pozicija blizu [want] na kojoj se objekt ni s čim ne preklapa, ili null.
+Offset? resolveItemPos(Plan plan, PlacedItem it, Offset want, {double? rot, double? Function(Offset)? ceilingAt}) =>
+    resolveItem(plan, it, want, rot: rot, ceilingAt: ceilingAt).pos;
 
 /// Preklapa li se objekt na zadanom mjestu s nečim.
 bool itemOverlaps(Plan plan, PlacedItem it, {Offset? pos, double? rot}) {
   final me = itemObb(it, pos, rot);
   if (me == null) return false;
-  return obstaclesFor(plan, it).any((ob) => separation(me, ob) != null);
+  return obstaclesOf(plan, it).any((ob) => separation(me, ob.obb) != null);
 }
 
 // ---------------------------------------------------------------- udaljenosti do prepreka
@@ -203,7 +346,7 @@ List<Gap> itemGaps(Plan plan, PlacedItem it, {double maxDist = 6}) {
   if (me == null) return const [];
   final obstacles = <Obb>[for (final w in plan.walls) wallObb(plan, w)];
   for (final o in plan.items) {
-    if (o.id == it.id || isFloorLike(o.shape) || collisionLayer(o.shape) != collisionLayer(it.shape)) continue;
+    if (o.id == it.id || _pairExempt(it, o, plan.level.height)) continue;
     final ob = itemObb(o);
     if (ob != null) obstacles.add(ob);
   }

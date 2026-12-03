@@ -21,7 +21,7 @@ class Pal {
 }
 
 /// Razmaci, radijusi i sjene – jedan izvor za cijelo sučelje.
-class Gap {
+class Space {
   static const xs = 4.0, s = 8.0, m = 12.0, l = 16.0, xl = 24.0, xxl = 40.0;
 }
 

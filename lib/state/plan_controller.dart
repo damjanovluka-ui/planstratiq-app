@@ -612,7 +612,9 @@ class PlanController extends ChangeNotifier {
     }
     final it = placeItem(c, Offset(roundTo(pos.dx, 0.01), roundTo(pos.dy, 0.01)), rotation: rot);
     if (collisions) {
-      final r = resolveItemPos(plan, it, it.pos);
+      final res = resolveItem(plan, it, it.pos, ceilingAt: isAttic ? ceilingAt : null);
+      _noteBlock(res.blockers, res.pos == null);
+      final r = res.pos;
       if (r != null) it.pos = Offset(roundTo(r.dx, 0.005), roundTo(r.dy, 0.005));
     }
     return it;
@@ -1129,12 +1131,35 @@ class PlanController extends ChangeNotifier {
       it.pos = p;
       return;
     }
-    final r = resolveItemPos(plan, it, p);
+    final res = resolveItem(plan, it, p, ceilingAt: isAttic ? ceilingAt : null);
+    _noteBlock(res.blockers, res.pos == null);
+    final r = res.pos;
     if (r != null) {
       it.pos = Offset(roundTo(r.dx, 0.005), roundTo(r.dy, 0.005));
     } else if (itemOverlaps(plan, it)) {
       it.pos = p; // već je zaglavljen (npr. ne stane u prostoriju) – pusti ga da ga se izvuče
     }
+  }
+
+  /// Kratka poruka zašto se objekt nije mogao pomaknuti kamo je povučen (null = ništa).
+  final collisionNote = ValueNotifier<String?>(null);
+  Timer? _noteTimer;
+
+  void _noteBlock(Set<Blocker> b, bool stuck) {
+    String? msg;
+    if (b.contains(Blocker.slope)) {
+      msg = 'Kosi strop je prenizak za ovaj objekt';
+    } else if (b.contains(Blocker.stairwell)) {
+      msg = 'Ispod je otvor stubišta';
+    } else if (b.contains(Blocker.opening)) {
+      msg = 'Ne može preko prozora ili vrata';
+    } else if (stuck) {
+      msg = 'Ovdje nema mjesta';
+    }
+    if (msg == null) return;
+    collisionNote.value = msg;
+    _noteTimer?.cancel();
+    _noteTimer = Timer(const Duration(milliseconds: 1800), () => collisionNote.value = null);
   }
 
   /// Pomakni objekt tako da razmak sa strane [side] do prepreke bude točno [value] m.
@@ -1155,7 +1180,9 @@ class PlanController extends ChangeNotifier {
       it.rotation = rot;
       return true;
     }
-    final r = resolveItemPos(plan, it, it.pos, rot: rot);
+    final res = resolveItem(plan, it, it.pos, rot: rot, ceilingAt: isAttic ? ceilingAt : null);
+    _noteBlock(res.blockers, res.pos == null);
+    final r = res.pos;
     if (r == null) {
       if (!itemOverlaps(plan, it)) return false;
       it.rotation = rot;
@@ -1266,10 +1293,23 @@ class PlanController extends ChangeNotifier {
     final it = plan.itemById(id);
     if (it == null) return;
     mutate(() {
+      final before = (it.w, it.d, it.h, it.rotation);
+      final wasFree = !collisions || !itemOverlaps(plan, it);
       if (w != null) it.w = w.clamp(0.05, 50.0);
       if (d != null) it.d = d.clamp(0.01, 50.0);
       if (h != null) it.h = h.clamp(0.005, 30.0);
       if (rotation != null) it.rotation = rotation;
+      // veći ili okrenut objekt se odmakne od zida/namještaja (ako je prije bio slobodan)
+      if (collisions && (w != null || d != null || h != null || rotation != null)) {
+        final res = resolveItem(plan, it, it.pos, ceilingAt: isAttic ? ceilingAt : null);
+        _noteBlock(res.blockers, res.pos == null);
+        if (res.pos != null) {
+          it.pos = Offset(roundTo(res.pos!.dx, 0.005), roundTo(res.pos!.dy, 0.005));
+        } else if (wasFree) {
+          // ne stane nigdje blizu – vrati mjere
+          (it.w, it.d, it.h, it.rotation) = before;
+        }
+      }
       if (color != null) it.color = color;
       if (name != null) it.name = name;
     });

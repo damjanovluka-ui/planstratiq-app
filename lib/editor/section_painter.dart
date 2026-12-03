@@ -193,21 +193,7 @@ SectionGeometry buildSection(Plan plan, SectionLine sec, RoofShape? roof, {doubl
       }
       double base = 0;
       final h = it.h;
-      if (ceilingShapes.contains(it.shape)) base = lvl.height - h;
-      if (const {'wall_lamp', 'ac_indoor', 'boiler', 'water_manifold'}.contains(it.shape)) base = it.shape == 'water_manifold' ? 0.35 : 1.4;
-      if (wallDecorShapes.contains(it.shape)) {
-        base = switch (it.shape) {
-          'curtain' || 'curtain_sheer' => math.max(0.0, lvl.height - 0.06 - h),
-          'wall_cabinet' => 1.45,
-          'hood' => 1.55,
-          'mirror_cabinet' => 1.15,
-          'wall_shelf' => 1.35,
-          'wall_clock' => 1.9 - h / 2,
-          'wall_art' => 1.5 - h / 2,
-          'mirror_round' => math.max(1.0, 1.55 - h / 2),
-          _ => math.max(0.95, 1.55 - h / 2),
-        };
-      }
+      base = mountBase(it.shape, h, ceil: lvl.height);
       if (it.shape == 'drain_stack') {
         g.items.add((_Cut(s0, s1, z0, z0 + lvl.height), it.color));
         continue;

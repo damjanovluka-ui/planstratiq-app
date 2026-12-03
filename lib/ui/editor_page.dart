@@ -641,7 +641,39 @@ class _EditorPageState extends State<EditorPage> {
     );
   }
 
-  Widget _main() {
+  Widget _main() => Stack(children: [
+        Positioned.fill(child: _views()),
+        // zašto se objekt nije mogao pomaknuti (kosi strop, otvor stubišta, prozor…)
+        Positioned(
+          top: 14,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Center(
+              child: ValueListenableBuilder<String?>(
+                valueListenable: c.collisionNote,
+                builder: (_, msg, __) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: msg == null
+                      ? const SizedBox.shrink()
+                      : Container(
+                          key: ValueKey(msg),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(color: Pal.ink.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(20)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.block, size: 15, color: Color(0xFFFFC8A8)),
+                            const SizedBox(width: 6),
+                            Text(msg, style: AppText.ui(size: 12.5, weight: FontWeight.w600, color: Colors.white)),
+                          ]),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+
+  Widget _views() {
     final editor = _editorArea();
     final viewer = Viewer3D(c: c, compact: layout == ViewLayout.split);
     return switch (layout) {
