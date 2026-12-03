@@ -1307,7 +1307,11 @@ class PlanController extends ChangeNotifier {
           it.pos = Offset(roundTo(res.pos!.dx, 0.005), roundTo(res.pos!.dy, 0.005));
         } else if (wasFree) {
           // ne stane nigdje blizu – vrati mjere
-          (it.w, it.d, it.h, it.rotation) = before;
+          it
+            ..w = before.$1
+            ..d = before.$2
+            ..h = before.$3
+            ..rotation = before.$4;
         }
       }
       if (color != null) it.color = color;

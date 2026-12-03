@@ -167,7 +167,8 @@ bool _pairExempt(PlacedItem a, PlacedItem b, double ceil) {
   // pod, zid i zidna dekoracija: sudar samo ako se preklapaju i po visini
   // (ogledalo iznad umivaonika, gornji element iznad radne ploče, slika iznad kauča – može)
   if (la != 'top') {
-    final (a0, a1) = itemSpan(a, ceil: ceil), (b0, b1) = itemSpan(b, ceil: ceil);
+    final (a0, a1) = itemSpan(a, ceil: ceil);
+    final (b0, b1) = itemSpan(b, ceil: ceil);
     if (a1 <= b0 + 0.01 || b1 <= a0 + 0.01) return true;
   }
   return false;
