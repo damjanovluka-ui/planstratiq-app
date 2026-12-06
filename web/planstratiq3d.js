@@ -4014,6 +4014,43 @@ class Engine {
     }
     box(cur, L + eb, 0, H);
     solids.push([solidStart, L + eb]);
+    // unutarnja obrada: lajsne uz pod i okviri (pervajzi) oko vrata i prozora
+    {
+      const trim = cl(mat(0xf6f4ef, { roughness: 0.5 }));
+      const zs = side === 0 ? [1, -1] : [side];
+      const tiled = (z) => { const si = z > 0 ? sides.p : sides.n; return !!(si && si.tex && /Tile/.test(si.tex)); };
+      const piece = (x0, x1, y0, y1, d, z) => {
+        if (x1 - x0 < 0.01 || y1 - y0 < 0.005) return;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), trim);
+        m.position.set((x0 + x1) / 2, (y0 + y1) / 2, z);
+        m.receiveShadow = true;
+        g.add(m);
+      };
+      for (const zsg of zs) {
+        const zf = zsg * (T / 2);
+        // lajsna: preskače vrata i prolaze, ne ide preko pločica
+        if (!tiled(zsg)) {
+          let x = -ea + 0.002;
+          for (const o of ops) {
+            if (o.sill > 0.02) continue;
+            piece(x, Math.max(x, o.s - 0.07), 0, 0.075, 0.014, zf + zsg * 0.007);
+            x = Math.max(x, o.e + 0.07);
+          }
+          piece(x, L + eb - 0.002, 0, 0.075, 0.014, zf + zsg * 0.007);
+        }
+        // pervajzi
+        for (const o of ops) {
+          const topY = Math.min(o.sill + o.height, H);
+          if (topY > H - 0.08 && o.type !== 'window') continue;
+          const cw = 0.07, d = 0.018, z = zf + zsg * (d / 2);
+          const y0 = o.sill > 0.02 ? o.sill - 0.04 : 0;
+          piece(o.s - cw, o.s, y0, Math.min(H, topY + cw), d, z);
+          piece(o.e, o.e + cw, y0, Math.min(H, topY + cw), d, z);
+          if (topY + cw <= H) piece(o.s - cw, o.e + cw, topY, topY + cw, d, z);
+          if (o.sill > 0.12) piece(o.s - cw * 0.6, o.e + cw * 0.6, o.sill - 0.12, o.sill - 0.04, d, z); // podložna letvica ispod klupčice
+        }
+      }
+    }
     if (roofOff != null) g.traverse((o) => { if (o.isMesh && o.material?.userData?.roofOff != null) o.customDepthMaterial = roofDepth(Math.min(roofOff, -0.3)); });
     this._tgt.add(g);
     if (this._passive) return;

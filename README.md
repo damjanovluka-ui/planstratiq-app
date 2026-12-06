@@ -82,6 +82,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Traka „Idi u” lista se kotačićem miša ili povlačenjem; nakon odabira prostorije odmah se hoda tipkama (W A S D, strelice lijevo/desno okreću pogled), bez dodatnog klika u prikaz.
 
 **Zidovi prostorija**
+- Unutarnja obrada: bijele lajsne uz pod (preskaču vrata i zidove s pločicama) i pervajzi oko vrata i prozora s podložnom letvicom ispod unutarnje klupčice.
 - Svaka prostorija ima svoju boju zidova i oblogu: pločice (bijele, metro, sive 30×60, zelene), drvena obloga, cigla, dekorativni beton ili tapeta – do 1,2 / 1,5 / 2,1 m ili cijeli zid, iznad obloge boja. Obloge ulaze u troškovnik.
 
 **Fasada i prozori**
