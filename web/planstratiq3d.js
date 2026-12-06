@@ -3931,15 +3931,38 @@ class Engine {
           const LH = topY - 0.05;
           // krilo širine lw u grupi pv; ide od x=0 u smjeru dir; kvaka blizu slobodnog ruba
           const leaf = (pv, lw, dir, z = sideN * 0.02, handle = true) => {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(lw, LH, 0.04), leafMat);
+            const m = new THREE.Mesh(new RoundedBoxGeometry(lw, LH, 0.04, 2, 0.006), leafMat);
             m.position.set((dir * lw) / 2, LH / 2, z);
             m.castShadow = true;
             pv.add(m);
+            // kazetirano krilo: dvije plitke ploče s utorom na obje strane
+            if (lw > 0.45) {
+              const pm = mat(0xe4ddd1, { roughness: 0.6 });
+              const mg = 0.11, gap = 0.12, ph1 = (LH - 2 * mg - gap) * 0.62, ph2 = LH - 2 * mg - gap - ph1;
+              for (const sz of [-1, 1]) for (const [py, ph] of [[mg + ph2 / 2, ph2], [mg + ph2 + gap + ph1 / 2, ph1]]) {
+                const pnl = new THREE.Mesh(new RoundedBoxGeometry(lw - 2 * mg, ph, 0.008, 2, 0.003), pm);
+                pnl.position.set((dir * lw) / 2, py, z + sz * 0.021);
+                pv.add(pnl);
+              }
+            }
             if (handle) {
+              // kvaka s rozetom
               for (const sz of [-1, 1]) {
-                const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.02), hm);
-                h.position.set(dir * (lw - 0.08), 1.02, z + sz * 0.045);
+                const ros = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 16), hm);
+                ros.rotation.x = Math.PI / 2;
+                ros.position.set(dir * (lw - 0.07), 1.02, z + sz * 0.025);
+                pv.add(ros);
+                const h = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.018, 0.018, 2, 0.006), hm);
+                h.position.set(dir * (lw - 0.12), 1.02, z + sz * 0.045);
                 pv.add(h);
+                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), hm);
+                neck.rotation.x = Math.PI / 2;
+                neck.position.set(dir * (lw - 0.07), 1.02, z + sz * 0.035);
+                pv.add(neck);
+                const key = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 12), hm);
+                key.rotation.x = Math.PI / 2;
+                key.position.set(dir * (lw - 0.07), 0.86, z + sz * 0.022);
+                pv.add(key);
               }
             }
           };
