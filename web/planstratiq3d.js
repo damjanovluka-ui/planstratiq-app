@@ -4651,6 +4651,54 @@ class Engine {
           fm.castShadow = true;
           g.add(fm);
         }
+        // oluci uz strehe (vodoravni rubovi) i odvodne cijevi do tla na krajevima
+        const gutMat = mat(style.gutter ? rgb(style.gutter) : 0x7d8184, { roughness: 0.45, metalness: 0.45 });
+        const up = new THREE.Vector3(0, 1, 0);
+        const tube = (A, B, r) => {
+          const d = B.clone().sub(A);
+          const L = d.length();
+          if (L < 0.02) return;
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 10), gutMat);
+          m.position.copy(A).add(B).multiplyScalar(0.5);
+          m.quaternion.setFromUnitVectors(up, d.normalize());
+          m.castShadow = true;
+          g.add(m);
+        };
+        let pipes = 0;
+        for (const [a, b, pl] of fascia) {
+          const ha = H(pl, a[0], a[1]), hb = H(pl, b[0], b[1]);
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (Math.abs(ha - hb) > 0.02 || len < 0.6) continue; // zabatni (kosi) rub nema oluk
+          const gn = Math.hypot(pl.a, pl.b) || 1;
+          const ou = -pl.a / gn, ov2 = -pl.b / gn; // smjer pada = prema van
+          const off = (q, k) => { const w = toW(q[0] + ou * k, q[1] + ov2 * k); return w; };
+          const y = ha - 0.2;
+          const wa = off(a, 0.07), wb = off(b, 0.07);
+          const A = new THREE.Vector3(wa.x, y, wa.z), B = new THREE.Vector3(wb.x, y, wb.z);
+          tube(A, B, 0.065);
+          // čep na krajevima
+          for (const P of [A, B]) {
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.066, 10, 8), gutMat);
+            cap.position.copy(P);
+            g.add(cap);
+          }
+          if (len < 2 || pipes > 8) continue;
+          // odvodna cijev na kraju streha (uz zid): spoj koso od oluka do zida, pa ravno do tla
+          for (const [q, dir] of [[a, 1], [b, -1]]) {
+            if (pipes > 8) break;
+            const tx = (b[0] - a[0]) / len, ty = (b[1] - a[1]) / len;
+            const qq = [q[0] + tx * dir * 0.35, q[1] + ty * dir * 0.35];
+            const top = off(qq, 0.07), wall = off(qq, -ov + 0.08);
+            const T0 = new THREE.Vector3(top.x, y - 0.05, top.z);
+            const W0 = new THREE.Vector3(wall.x, y - 0.45, wall.z);
+            tube(T0, W0, 0.045);
+            tube(W0, new THREE.Vector3(wall.x, -maxH + 0.05, wall.z), 0.045);
+            const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.15, 10), gutMat);
+            shoe.position.set(wall.x, -maxH + 0.12, wall.z);
+            g.add(shoe);
+            pipes++;
+          }
+        }
       }
 
       // visina krova u točki (najviša ploha iznad nje)

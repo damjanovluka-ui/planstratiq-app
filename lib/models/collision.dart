@@ -175,7 +175,7 @@ bool _pairExempt(PlacedItem a, PlacedItem b, double ceil) {
 }
 
 /// Što je zaustavilo objekt (za poruku korisniku).
-enum Blocker { wall, item, opening, stairwell, slope }
+enum Blocker { wall, item, opening, door, stairwell, slope }
 
 /// Prepreka s vrstom.
 class Obstacle {
@@ -217,6 +217,25 @@ List<Obstacle> obstaclesOf(Plan plan, PlacedItem it, {double? ceil}) {
         Blocker.opening,
         op.type == OpeningType.window ? 'prozor' : 'vrata',
       ));
+    }
+  }
+  // vrata i prolazi: s obje strane mora ostati mjesta za otvaranje krila / prolaz
+  if (layer == 'floor' && !isFloorLike(it.shape) && it.h > 0.04) {
+    for (final op in plan.openings) {
+      if (op.type == OpeningType.window || op.sill > 0.3) continue;
+      final w = plan.wallById(op.wallId);
+      if (w == null) continue;
+      final a = plan.nodePos(w.a), b = plan.nodePos(w.b);
+      final len = (b - a).distance;
+      if (len < 1e-6) continue;
+      final ux = (b - a) / len, n = Offset(-ux.dy, ux.dx);
+      final c = a + (b - a) * op.t;
+      final swing = op.type == OpeningType.door && !const {'sliding', 'pocket', 'folding'}.contains(op.style);
+      final depth = swing ? math.min(op.width, 0.9) : 0.6;
+      for (final side in const [1.0, -1.0]) {
+        final zc = c + n * side * (w.thickness / 2 + depth / 2);
+        out.add(Obstacle(Obb.axes(zc, op.width / 2 - 0.02, depth / 2 - 0.02, ux, n), Blocker.door, 'vrata'));
+      }
     }
   }
   // na katu: otvor stubišta s etaže ispod (namještaj ne može stajati iznad praznine)

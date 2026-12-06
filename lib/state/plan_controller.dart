@@ -1151,6 +1151,8 @@ class PlanController extends ChangeNotifier {
       msg = 'Kosi strop je prenizak za ovaj objekt';
     } else if (b.contains(Blocker.stairwell)) {
       msg = 'Ispod je otvor stubišta';
+    } else if (b.contains(Blocker.door)) {
+      msg = 'Ispred vrata mora ostati mjesta za otvaranje';
     } else if (b.contains(Blocker.opening)) {
       msg = 'Ne može preko prozora ili vrata';
     } else if (stuck) {
