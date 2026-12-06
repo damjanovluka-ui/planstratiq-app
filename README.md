@@ -95,6 +95,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Ispred je ulica s pločnicima, rubnjacima, uličnom rasvjetom i drvoredom.
 - Okolina po izboru: **susjedstvo** (susjedne kuće sa svojim vrtovima), **selo** (polja, rijetke kuće, puno drveća) ili **grad** (stambene zgrade); u daljini brežuljci.
 - Susjedne kuće (i zgrade u gradu) mogu se isključiti – ostaju ulica, polja i drveće.
+- **Krajolik**: brežuljci do ~900 m s poljima i šumama, livada oko kuće s travom i poljskim cvijećem, oblaci na nebu (u sumrak topliji, noću nestaju), izmaglica prema horizontu; tlo bez vidljivog ponavljanja uzorka.
 - Na tlocrtu se vidi rub parcele, ulica i površina parcele.
 - **Teren s nagibom** (0–25 %, pada prema ulici, od ulice, lijevo ili desno): okolina, ulica, ograda i susjedi prate nagib, kuća stoji na ravnoj zaravni 1,5 m oko zidova s potpornim zidom prema višem i zidom zaravni prema nižem terenu; nagib se vidi i u presjeku.
 

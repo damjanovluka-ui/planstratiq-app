@@ -227,19 +227,19 @@ const textures = {
   grass: () => canvasTex('grass', 512, (g, n) => {
     // livada: mrlje tona, vlati u više nijansi, sitno cvijeće
     const r = rnd(21);
-    g.fillStyle = '#7fa65a';
+    g.fillStyle = '#8a9c62';
     g.fillRect(0, 0, n, n);
     for (let i = 0; i < 40; i++) {
       const gr = g.createRadialGradient(r() * n, r() * n, 0, r() * n, r() * n, 40 + r() * 80);
-      gr.addColorStop(0, `hsla(${75 + r() * 30},40%,${30 + r() * 20}%,0.25)`);
+      gr.addColorStop(0, `hsla(${60 + r() * 35},${25 + r() * 15}%,${32 + r() * 18}%,0.3)`);
       gr.addColorStop(1, 'hsla(90,40%,40%,0)');
       g.fillStyle = gr;
       g.fillRect(0, 0, n, n);
     }
     for (let i = 0; i < 42000; i++) {
-      const h = 75 + r() * 45;
+      const h = 62 + r() * 40;
       const x = r() * n, y = r() * n, l = 2 + r() * 6, a = -Math.PI / 2 + (r() - 0.5) * 1.1;
-      g.strokeStyle = `hsla(${h},${35 + r() * 25}%,${26 + r() * 30}%,0.6)`;
+      g.strokeStyle = `hsla(${h},${22 + r() * 22}%,${28 + r() * 28}%,0.6)`;
       g.lineWidth = 0.7 + r() * 0.6;
       g.beginPath();
       g.moveTo(x, y);
@@ -591,6 +591,158 @@ function jitter(id) {
   return (h % 7) * 0.001;
 }
 // Gradi objekt u lokalnim koordinatama: središte na podu, stražnja strana na -z.
+// ------------------------------------------------------------------ okolina: šum, krajolik, trava, oblaci
+// glatki 2D value-noise i fBm (deterministički po seed-u)
+function hash2(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function vnoise(x, y, s = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s = 0, oct = 4) {
+  let f = 0, amp = 0.5, tot = 0;
+  for (let i = 0; i < oct; i++) {
+    f += vnoise(x, y, s + i * 17) * amp;
+    tot += amp;
+    x *= 2.03;
+    y *= 2.03;
+    amp *= 0.5;
+  }
+  return f / tot;
+}
+
+/// Tlo bez vidljivog ponavljanja: druga, zakrenuta i krupnija kopija teksture + velike mrlje tona u metrima svijeta.
+function detailGround(base, strength = 1) {
+  const m = base.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDS = { value: strength };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWP;
+uniform float uDS;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 wp = vWP.xz;
+  vec2 r = mat2(0.8, -0.6, 0.6, 0.8) * wp;
+  vec4 t2 = texture2D(map, r * 0.073 + vec2(0.37, 0.11));
+  float bl = vn(wp * 0.045);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5 + t2.rgb * diffuse * 0.5, 0.5 * uDS);
+  float n = vn(wp * 0.018) * 0.55 + vn(wp * 0.07) * 0.3 + vn(wp * 0.31) * 0.15;
+  vec3 tint = mix(vec3(0.80, 0.84, 0.74), vec3(1.10, 1.05, 0.90), n);
+  tint = mix(tint, tint * vec3(1.06, 1.0, 0.82), smoothstep(0.62, 0.8, bl));
+  diffuseColor.rgb *= mix(vec3(1.0), tint, uDS);
+}
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'detailGround' + strength;
+  return m;
+}
+
+/// Prstić trave: 7 tankih vlati (trokuti) s prijelazom boje od korijena prema vrhu.
+let tuftGeo = null;
+function grassTuftGeo() {
+  if (tuftGeo) return tuftGeo;
+  const pos = [], col = [];
+  const r = rnd(5);
+  for (let i = 0; i < 7; i++) {
+    const a = r() * Math.PI * 2, d = r() * 0.12, w = 0.025 + r() * 0.02, h = 0.35 + r() * 0.35;
+    const bx = Math.cos(a) * d, bz = Math.sin(a) * d;
+    const ta = r() * Math.PI * 2, px = Math.cos(ta) * w, pz = Math.sin(ta) * w;
+    const lean = 0.08 + r() * 0.12, la = r() * Math.PI * 2;
+    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(la) * lean, h, bz + Math.sin(la) * lean);
+    col.push(0.5, 0.52, 0.4, 0.5, 0.52, 0.4, 0.88, 0.9, 0.74);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  // normale prema gore – trava se sjenča kao tlo (bez crnih stražnjih strana)
+  const nr = g.attributes.normal;
+  for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0);
+  tuftGeo = g;
+  return g;
+}
+
+/// Daleko drvo (šuma na brdima): dva niskopoligonska klupka i deblo, boja po vrhovima.
+let farTreeGeo = null;
+function farTree() {
+  if (farTreeGeo) return farTreeGeo;
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.04, 0.06, 0.4, 5).translate(0, 0.2, 0);
+  paint(trunk, () => [0.35, 0.28, 0.22]);
+  parts.push(trunk.toNonIndexed());
+  for (const [y, rr] of [[0.5, 0.32], [0.76, 0.23]]) {
+    const b = new THREE.IcosahedronGeometry(rr, 1);
+    const p = b.attributes.position, nr = b.attributes.normal;
+    const rq = rnd(Math.floor(y * 100));
+    for (let i = 0; i < p.count; i++) {
+      const f = 1 + (hash2(Math.round(p.getX(i) * 1000), Math.round(p.getZ(i) * 1000), Math.round(p.getY(i) * 1000)) - 0.5) * 0.3;
+      p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 1.2, p.getZ(i) * f);
+    }
+    for (let i = 0; i < p.count; i++) {
+      const v = new THREE.Vector3(p.getX(i), p.getY(i) / 1.2, p.getZ(i)).normalize();
+      nr.setXYZ(i, v.x, v.y, v.z);
+    }
+    rq();
+    b.translate(0, y, 0);
+    paint(b, (x, yy) => { const v = 0.45 + (yy - 0.3) * 0.9; return [v, v, v]; });
+    parts.push(b);
+  }
+  for (const p of parts) p.deleteAttribute('uv');
+  farTreeGeo = mergeGeometries(parts);
+  return farTreeGeo;
+}
+
+/// Tekstura oblaka (meke nakupine) za plakate na nebu.
+let cloudTexs = null;
+function cloudTextures() {
+  if (cloudTexs) return cloudTexs;
+  cloudTexs = [];
+  for (let k = 0; k < 4; k++) {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 256;
+    const g = cv.getContext('2d');
+    const r = rnd(300 + k);
+    for (let i = 0; i < 46; i++) {
+      const x = 90 + r() * 332, y = 110 + (r() - 0.35) * 70 * (1 - Math.abs(x - 256) / 300);
+      const rad = 30 + r() * 60;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      const shade = 225 + Math.floor(r() * 30);
+      gr.addColorStop(0, `rgba(${shade},${shade},${shade + 2},0.55)`);
+      gr.addColorStop(0.6, `rgba(${shade},${shade},${shade + 2},0.22)`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+    // sjenovita donja strana
+    const sh = g.createLinearGradient(0, 120, 0, 220);
+    sh.addColorStop(0, 'rgba(160,170,185,0)');
+    sh.addColorStop(1, 'rgba(150,160,178,0.35)');
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = sh;
+    g.fillRect(0, 0, 512, 256);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    cloudTexs.push(t);
+  }
+  return cloudTexs;
+}
+
 // ------------------------------------------------------------------ drveće i grmlje
 // Krošnja = tamna jezgra + stotinjak „kartica” s teksturom lišća (alpha), pa se vide pojedinačni listovi,
 // rubovi krošnje su razigrani, a sjena je lisnata. Geometrije su u jedinici visine (1) i dijele se.
@@ -2449,7 +2601,7 @@ class Engine {
     const pm = new THREE.PMREMGenerator(r);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.45;
-    scene.fog = new THREE.Fog(0xcfdbe3, 90, 320);
+    scene.fog = new THREE.Fog(0xcfdbe3, 160, 1050);
 
     this.sky = new Sky();
     this.sky.scale.setScalar(900);
@@ -2487,6 +2639,7 @@ class Engine {
 
     this.world = new THREE.Group();
     scene.add(this.world);
+    this._clouds();
 
     this.orbit = new OrbitControls(this.camera, r.domElement);
     this.orbit.enableDamping = true;
@@ -2931,6 +3084,10 @@ class Engine {
       this.scene.add(this.stars);
     }
     this.stars.material.opacity = clamp((night - 0.4) / 0.6, 0, 1) * 0.9;
+    for (const m of this.cloudMats || []) {
+      m.opacity = 0.85 * (1 - night * 0.85);
+      m.color.set(0xffffff).lerp(new THREE.Color(0xffd2a8), (1 - k) * (1 - night) * 0.6).lerp(new THREE.Color(0x2a3550), night);
+    }
     this.stars.visible = night > 0.4;
     this._applyNight();
   }
@@ -3987,11 +4144,11 @@ class Engine {
       return msh;
     };
     const env = site.env || 'suburb';
-    const meadow = env === 'city' ? 0x9aa58a : 0xb2b98d;
-    this.ground.material = mat(env === 'none' ? 0xa9bb92 : meadow, { tex: 'grass', roughness: 1 });
+    const meadow = env === 'city' ? 0x9aa58a : 0xb4b090;
+    this.ground.material = detailGround(mat(env === 'none' ? 0xa9bb92 : meadow, { tex: 'grass', roughness: 1 }), 1);
 
     // travnjak parcele
-    slab(a0, a1, oB, e, -0.012, 0.01, mat(0x8db567, { tex: 'lawn', roughness: 1 }));
+    slab(a0, a1, oB, e, -0.012, 0.01, detailGround(mat(0x84a35c, { tex: 'lawn', roughness: 1 }), 0.55));
     // pločnik, rubnjak, cesta, pločnik preko
     const L = 400;
     const walk = mat(0xc9c5bc, { tex: 'paving', roughness: 0.9 });
@@ -4063,6 +4220,7 @@ class Engine {
     const lotW = 22;
     // susjedstvo: kuće lijevo i desno uz ulicu i preko ceste
     const houses = [];
+    const fieldRects = [];
     if (env === 'suburb' || env === 'countryside') {
       const gap = env === 'suburb' ? 0 : 14;
       const depth = Math.max(18, e - oB);
@@ -4092,6 +4250,7 @@ class Engine {
           const fw = 40 + r() * 60, fd = 30 + r() * 50;
           if (!free(fa, fo)) continue;
           const f = slab(fa, fa + fw, fo, fo + fd, -0.011, 0.005, mat(cols[i % cols.length], { tex: 'field', roughness: 1 }));
+          fieldRects.push([fa, fa + fw, fo, fo + fd]);
           if (f) f.rotation.y += (r() - 0.5) * 0.3;
         }
       }
@@ -4126,22 +4285,157 @@ class Engine {
     }
     for (let a = a0 - 70; a < a1 + 70; a += 12) if (Math.abs(a - gateA) > 4) trees.push([a + r() * 2, e + 10.3, 0.75 + r() * 0.2, r(), true]);
     this._trees(G, trees.map(([a, o, s, k, st]) => ({ ...toW(a, o), s, k, st })));
-    // brda u daljini
-    const hills = new THREE.Group();
-    const hm = mat(0x7f9a74, { roughness: 1 });
+    // krajolik: brda s poljima i šumom, livada s travom (ne na parceli, cesti, susjednim parcelama i poljima)
     const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
-    for (let i = 0; i < 26; i++) {
-      const t = (i / 26) * Math.PI * 2 + r() * 0.2;
-      const R = 250 + r() * 100, rad = 70 + r() * 80, h = 14 + r() * 34;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hm);
-      hill.position.set(cx + Math.cos(t) * R, -1, cz + Math.sin(t) * R);
-      hill.scale.set(rad, h, rad * (0.6 + r() * 0.6));
-      hill.rotation.y = r() * 3;
-      hills.add(hill);
-    }
-    G.add(hills);
+    const keepOut = (x, z) => {
+      const { a, o } = toA(x, z);
+      if (a > a0 - 1.5 && a < a1 + 1.5 && o > oB - 1.5 && o < e + 0.5) return true;
+      if (o > e - 0.5 && o < e + 12) return true;
+      if (houses.some((h) => a > h.a0 - 0.5 && a < h.a1 + 0.5 && o > Math.min(h.o0, h.o1) - 0.5 && o < Math.max(h.o0, h.o1) + 0.5)) return true;
+      if (fieldRects.some(([fa, fb, fo, fp]) => a > fa - 3 && a < fb + 3 && o > fo - 3 && o < fp + 3)) return true;
+      return false;
+    };
+    this._landscape(G, cx, cz, Math.floor(r() * 1000), env, keepOut);
     this._terrain(site, G);
     this._applyNight();
+  }
+
+  /// Krajolik oko parcele: brda s poljima i šumom (do ~900 m), livada s travom oko kuće.
+  _landscape(G, cx, cz, seed, env, keepOut) {
+    const inner = 190, outer = 900;
+    const amp = env === 'city' ? 35 : env === 'countryside' ? 85 : 65;
+    const hAt = (x, z) => {
+      const rad = Math.hypot(x - cx, z - cz);
+      const t = clamp((rad - inner) / 170, 0, 1);
+      const s = t * t * (3 - 2 * t);
+      return -0.06 + s * (6 + fbm(x * 0.0042, z * 0.0042, seed, 5) * amp + Math.max(0, rad - 600) * 0.05);
+    };
+    const forestAt = (x, z) => fbm(x * 0.0075, z * 0.0075, seed + 5, 4);
+    // teren
+    const geo = new THREE.RingGeometry(inner, outer, 220, 56);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(cx, 0, cz);
+    const pos = geo.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    const fieldCols = [[0.78, 0.7, 0.42], [0.5, 0.41, 0.3], [0.45, 0.58, 0.3], [0.7, 0.66, 0.44], [0.58, 0.62, 0.36]];
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const y = hAt(x, z);
+      pos.setY(i, y);
+      const f = forestAt(x, z);
+      let c;
+      if (f > 0.56) c = [0.2, 0.29, 0.17];
+      else {
+        const ci = Math.floor((x + 5000) / 85), cj = Math.floor((z + 5000) / 60);
+        const h = hash2(ci, cj, seed + 9);
+        c = h < (env === 'city' ? 0.15 : 0.45) && y < amp * 0.55 ? fieldCols[Math.floor(hash2(ci, cj, seed + 3) * fieldCols.length)] : [0.47, 0.56, 0.33];
+        // rub šume malo tamniji
+        const e = clamp((f - 0.48) / 0.08, 0, 1);
+        c = c.map((v, k) => v * (1 - e * 0.25) + [0.3, 0.4, 0.24][k] * e * 0.25);
+      }
+      const n = 0.9 + fbm(x * 0.03, z * 0.03, seed + 2, 2) * 0.2;
+      // boje su zadane u sRGB, međuspremnik vrhova je linearan
+      col[i * 3] = (c[0] * n) ** 2.2;
+      col[i * 3 + 1] = (c[1] * n) ** 2.2;
+      col[i * 3 + 2] = (c[2] * n) ** 2.2;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    land.receiveShadow = true;
+    G.add(land);
+
+    // šuma na brdima
+    const r = rnd(seed * 13 + 1);
+    const pts = [];
+    for (let i = 0; i < 9000 && pts.length < 2600; i++) {
+      const a = r() * Math.PI * 2, rad = inner + 90 + r() * (outer - inner - 170);
+      const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+      const f = forestAt(x, z);
+      if (f > 0.56 || (f > 0.45 && r() < 0.06)) pts.push([x, hAt(x, z), z, f]);
+    }
+    if (pts.length) {
+      const im = new THREE.InstancedMesh(farTree(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), pts.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+      pts.forEach(([x, y, z, f], i) => {
+        const h = 9 + r() * 9;
+        q.setFromEuler(new THREE.Euler(0, r() * 6, 0));
+        m4.compose(p.set(x, y - 0.5, z), q, s.set(h * (0.8 + r() * 0.4), h, h * (0.8 + r() * 0.4)));
+        im.setMatrixAt(i, m4);
+        c.setHSL(0.25 + r() * 0.08, 0.3 + r() * 0.2, 0.035 + r() * 0.035 + (f < 0.56 ? 0.015 : 0));
+        im.setColorAt(i, c);
+      });
+      im.frustumCulled = false;
+      G.add(im);
+    }
+
+    // livada oko kuće: prstići trave i poljsko cvijeće
+    if (env === 'city') return;
+    const tufts = [];
+    const flowers = [];
+    const maxT = this.hq ? 60000 : 14000;
+    for (let i = 0; i < maxT * 2.5 && tufts.length < maxT; i++) {
+      const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * 95;
+      const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+      if (keepOut(x, z)) continue;
+      // u nakupinama (livada nije posvuda jednako visoka)
+      if (fbm(x * 0.06, z * 0.06, seed + 7, 2) < 0.3 + rad * 0.002) continue;
+      tufts.push([x, z]);
+      if (r() < 0.08) flowers.push([x + (r() - 0.5) * 0.3, z + (r() - 0.5) * 0.3]);
+    }
+    if (tufts.length) {
+      const gm = new THREE.MeshStandardMaterial({ color: 0x8c9a62, vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 });
+      const im = new THREE.InstancedMesh(grassTuftGeo(), gm, tufts.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+      tufts.forEach(([x, z], i) => {
+        const k = 0.32 + r() * 0.45;
+        q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0));
+        m4.compose(p.set(x, -0.02, z), q, s.set(k * 1.4, k * (0.8 + r() * 0.6), k * 1.4));
+        im.setMatrixAt(i, m4);
+        const dry = fbm(x * 0.05, z * 0.05, seed + 11, 2);
+        c.setRGB(0.7 + dry * 0.35, 0.75 + dry * 0.1, 0.55 - dry * 0.12);
+        im.setColorAt(i, c);
+      });
+      im.receiveShadow = true;
+      im.userData.noAO = true;
+      im.frustumCulled = false;
+      G.add(im);
+    }
+    if (flowers.length) {
+      const fm = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+      const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), fm, flowers.length);
+      const m4 = new THREE.Matrix4(), c = new THREE.Color();
+      const palette = [0xf6f4ee, 0xf2d24b, 0xb48ad6, 0xe8506a];
+      flowers.forEach(([x, z], i) => {
+        m4.makeTranslation(x, 0.3 + r() * 0.25, z);
+        im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.set(palette[Math.floor(r() * palette.length)]));
+      });
+      im.frustumCulled = false;
+      G.add(im);
+    }
+  }
+
+  /// Oblaci: plakati na nebu (danju bijeli, u sumrak topliji, noću gotovo nevidljivi).
+  _clouds() {
+    if (this.cloudGroup) return;
+    const grp = new THREE.Group();
+    const texs = cloudTextures();
+    const r = rnd(4242);
+    this.cloudMats = [];
+    for (let i = 0; i < 30; i++) {
+      const m = new THREE.SpriteMaterial({ map: texs[i % texs.length], transparent: true, depthWrite: false, fog: false, opacity: 0.85 });
+      const sp = new THREE.Sprite(m);
+      const a = r() * Math.PI * 2, rad = 220 + r() * 520;
+      sp.position.set(Math.cos(a) * rad, 120 + r() * 140 + rad * 0.08, Math.sin(a) * rad);
+      const w = 160 + r() * 220;
+      sp.scale.set(w, w * (0.38 + r() * 0.15), 1);
+      sp.renderOrder = -1;
+      grp.add(sp);
+      this.cloudMats.push(m);
+    }
+    this.scene.add(grp);
+    this.cloudGroup = grp;
   }
 
   // nagib terena: smicanje cijele okoline i tla, ravna zaravan oko kuće s potpornim zidovima
