@@ -856,6 +856,15 @@ class PlanController extends ChangeNotifier {
     return m.variants[size.clamp(0, m.family.sizes.length - 1) * per];
   }
 
+  /// Prekidač [switchId] pali/ne pali svjetlo [lightId].
+  void toggleLink(String switchId, String lightId) {
+    final sw = plan.itemById(switchId);
+    if (sw == null) return;
+    mutate(() {
+      if (!sw.links.remove(lightId)) sw.links.add(lightId);
+    });
+  }
+
   /// Rasvjeta i električne instalacije: u svaku prostoriju (ili samo [roomIds]) stropno svjetlo
   /// u sredini, prekidač uz vrata (s unutarnje strane, 15 cm od dovratnika) i utičnice uz zidove
   /// prema vrsti prostorije. Ono što već postoji se ne duplira.
@@ -916,6 +925,15 @@ class PlanController extends ChangeNotifier {
               }
             }
           }
+        }
+
+        // poveži prekidače bez veze sa svjetlima ove prostorije
+        final roomLights = [
+          for (final it in plan.items)
+            if (isSwitchable(it.shape) && pointInPolygon(it.pos, poly)) it.id
+        ];
+        for (final it in plan.items) {
+          if (it.shape == 'switch' && it.links.isEmpty && pointInPolygon(it.pos, poly)) it.links.addAll(roomLights);
         }
 
         // 3) utičnice

@@ -28,6 +28,12 @@ const ceilingShapes = {'chandelier', 'chandelier_ring', 'pendant', 'pendant_row'
 const electricWall = {'socket': 0.3, 'socket_double': 0.3, 'socket_high': 1.1, 'switch': 1.1, 'tv_socket': 0.3, 'lan_socket': 0.3};
 const electricShapes = {'socket', 'socket_double', 'socket_high', 'switch', 'tv_socket', 'lan_socket', 'light_point'};
 
+/// Svjetla koja se mogu spojiti na prekidač.
+bool isSwitchable(String shape) => switchableShapes.contains(shape);
+const switchableShapes = {
+  'light_point', 'ceiling_light', 'chandelier', 'chandelier_ring', 'pendant', 'pendant_row', 'wall_lamp', 'lamp', 'lamp_arc', 'table_lamp', 'garden_light'
+};
+
 /// Površine na koje se može staviti stolna lampa.
 const surfaceShapes = {'table', 'table_round', 'dresser', 'tv_stand', 'kitchen', 'island', 'vanity', 'shelf', 'bench'};
 

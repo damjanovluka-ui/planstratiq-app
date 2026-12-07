@@ -1520,6 +1520,7 @@ function buildItem(it, g, loader) {
     case 'switch':
     case 'tv_socket':
     case 'lan_socket': {
+      if (it.shape === 'switch' && it.links?.length) { ud.parts = []; ud.inter = { noun: 'svjetlo', def: 0, light: true, links: it.links }; }
       // pločica na zidu (stražnja strana objekta je uz zid)
       const y = { socket_high: 1.1, switch: 1.1 }[it.shape] ?? 0.3;
       const n = it.shape === 'socket_double' || it.shape === 'socket_high' ? 2 : 1;
@@ -5558,7 +5559,7 @@ class Engine {
   // roots: objekti čiji se pogodak računa kao ovaj element; parts: {o, prop, delta} ili {mat, emi, light, li}
   _register(id, roots, info, parts) {
     const st = this.openState.has(id) ? this.openState.get(id) : info.def || 0;
-    const I = { id, noun: info.noun, light: !!info.light, t: st, target: st, parts: [] };
+    const I = { id, noun: info.noun, light: !!info.light, links: info.links, t: st, target: st, parts: [] };
     for (const p of parts) {
       if (p.o) {
         const key = p.prop === 'ry' ? ['rotation', 'y'] : p.prop === 'rx' ? ['rotation', 'x'] : p.prop === 'pz' ? ['position', 'z'] : p.prop === 'sy' ? ['scale', 'y'] : p.prop === 'py' ? ['position', 'y'] : ['position', 'x'];
@@ -5641,12 +5642,24 @@ class Engine {
   }
 
   _toggle(I) {
+    if (I.links) {
+      // prekidač: pali/gasi sva spojena svjetla zajedno
+      const L = this.inters.filter((J) => I.links.includes(J.id));
+      const on = L.some((J) => J.target > 0.5);
+      for (const J of L) {
+        J.target = on ? 0 : 1;
+        this.openState.set(J.id, J.target);
+      }
+      I.target = on ? 0 : 1;
+      this.openState.set(I.id, I.target);
+      return;
+    }
     I.target = I.target > 0.5 ? 0 : 1;
     this.openState.set(I.id, I.target);
   }
 
   _label(I) {
-    const on = I.target > 0.5;
+    const on = I.links ? this.inters.some((J) => I.links.includes(J.id) && J.target > 0.5) : I.target > 0.5;
     if (I.light) return (on ? 'Ugasi ' : 'Upali ') + I.noun;
     return (on ? 'Zatvori ' : 'Otvori ') + I.noun;
   }

@@ -135,6 +135,7 @@ class PlanPainter extends CustomPainter {
     if (!st.preview && !st.printMode) _issues(canvas);
     if (!st.preview) _notes(canvas);
     if (!st.preview && !st.printMode) {
+      _switchLinks(canvas);
       _selectionOverlay(canvas);
       _nodes(canvas);
       _previews(canvas);
@@ -978,6 +979,39 @@ class PlanPainter extends CustomPainter {
       final box = Rect.fromCenter(center: mid, width: tp.width + 8, height: tp.height + 2);
       canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)), Paint()..color = const Color(0xFFB0562B));
       tp.paint(canvas, box.topLeft + const Offset(4, 1));
+    }
+  }
+
+  /// Elektro-nacrt: isprekidani luk od prekidača do svjetala koja pali.
+  /// Vidi se kad je odabran prekidač, svjetlo ili drugi element instalacija.
+  void _switchLinks(Canvas canvas) {
+    if (st.selection.kind != SelKind.item) return;
+    final selIt = plan.itemById(st.selection.id);
+    if (selIt == null || !(electricShapes.contains(selIt.shape) || isSwitchable(selIt.shape))) return;
+    for (final sw in plan.items) {
+      if (sw.shape != 'switch' || sw.links.isEmpty) continue;
+      final hot = sw.id == selIt.id || sw.links.contains(selIt.id);
+      final paint = Paint()
+        ..color = hot ? const Color(0xFF1F6FB2) : const Color(0x991F6FB2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = hot ? 1.6 : 1.0;
+      for (final id in sw.links) {
+        final l = plan.itemById(id);
+        if (l == null) continue;
+        final a = s(sw.pos), b = s(l.pos);
+        final d = b - a;
+        if (d.distance < 2) continue;
+        final mid = (a + b) / 2 + Offset(-d.dy, d.dx) * 0.18;
+        final path = Path()
+          ..moveTo(a.dx, a.dy)
+          ..quadraticBezierTo(mid.dx, mid.dy, b.dx, b.dy);
+        for (final m in path.computeMetrics()) {
+          for (var t = 0.0; t < m.length; t += 9) {
+            canvas.drawPath(m.extractPath(t, math.min(m.length, t + 5)), paint);
+          }
+        }
+        canvas.drawCircle(b, hot ? 3.2 : 2.4, Paint()..color = paint.color);
+      }
     }
   }
 

@@ -239,10 +239,14 @@ class PlacedItem {
     this.style,
     this.legs,
     this.productUrl,
-  });
+    List<String>? links,
+  }) : links = links ?? [];
 
   final String id;
   final String catalogId;
+
+  /// Prekidač: id-jevi svjetala koja pali (elektro-nacrt).
+  final List<String> links;
   String name;
   final String shape;
   Offset pos;
@@ -278,6 +282,7 @@ class PlacedItem {
         if (style != null) 'style': style,
         if (legs != null) 'legs': legs,
         if (productUrl != null) 'productUrl': productUrl,
+        if (links.isNotEmpty) 'links': links,
       };
 
   factory PlacedItem.fromJson(Map<String, dynamic> j) => PlacedItem(
@@ -297,6 +302,7 @@ class PlacedItem {
         style: j['style'] as String?,
         legs: j['legs'] as String?,
         productUrl: j['productUrl'] as String?,
+        links: [for (final l in (j['links'] as List? ?? const [])) if (l is String) l],
       );
 }
 

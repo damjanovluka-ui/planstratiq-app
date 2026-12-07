@@ -277,6 +277,55 @@ class PropertiesPanel extends StatelessWidget {
 
   // ---------------------------------------------------------------- objekt
   // razmaci do zidova i namještaja: upiši broj i objekt se pomakne točno toliko od prepreke
+  /// Prekidač: koja svjetla pali (kvačice); svjetlo: kojim prekidačem se pali.
+  List<Widget> _switchFields(PlacedItem it) {
+    if (it.shape == 'switch') {
+      final lights = [for (final l in plan.items) if (isSwitchable(l.shape)) l]
+        ..sort((a, b) => (a.pos - it.pos).distance.compareTo((b.pos - it.pos).distance));
+      String where(PlacedItem l) {
+        for (final r in plan.rooms) {
+          if (pointInPolygon(l.pos, plan.roomPolygon(r))) return r.name;
+        }
+        return 'izvan prostorija';
+      }
+
+      return [
+        const SectionTitle('Pali svjetla'),
+        if (lights.isEmpty)
+          Text('Na ovoj etaži nema svjetala. Dodaj ih iz kataloga (Rasvjeta) ili gumbom „Rasvjeta i utičnice”.',
+              style: AppText.ui(size: 12, color: Pal.muted, height: 1.35))
+        else ...[
+          Text('Na tlocrtu isprekidana linija pokazuje vezu; u 3D-u klik ili E na prekidač pali i gasi označena svjetla.',
+              style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+          const SizedBox(height: 4),
+          for (final l in lights.take(10))
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: it.links.contains(l.id),
+              onChanged: (_) => c.toggleLink(it.id, l.id),
+              title: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 13)),
+              subtitle: Text('${where(l)} · ${((l.pos - it.pos).distance).toStringAsFixed(1).replaceAll('.', ',')} m',
+                  style: AppText.ui(size: 11.5, color: Pal.muted)),
+            ),
+        ],
+      ];
+    }
+    if (isSwitchable(it.shape)) {
+      final sws = [for (final s in plan.items) if (s.shape == 'switch' && s.links.contains(it.id)) s];
+      return [
+        const SectionTitle('Prekidač'),
+        Text(
+            sws.isEmpty
+                ? 'Nije spojeno ni na jedan prekidač. Odaberi prekidač i označi ovo svjetlo.'
+                : 'Pali se s ${sws.length == 1 ? 'jednog prekidača' : '${sws.length} prekidača'} (linija na tlocrtu).',
+            style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+      ];
+    }
+    return const [];
+  }
+
   List<Widget> _gapFields(PlacedItem it) {
     final gaps = {for (final g in itemGaps(plan, it, maxDist: 6)) g.side: g};
     if (gaps.isEmpty) return const [];
@@ -332,6 +381,7 @@ class PropertiesPanel extends StatelessWidget {
       Text('Na tlocrtu povuci kružić iznad objekta za slobodnu rotaciju, strelicama ga pomakni za 1 cm.',
           style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
       ..._gapFields(it),
+      ..._switchFields(it),
       if (cat?.variant != null || it.productUrl != null) ...[
         const SizedBox(height: 10),
         if (cat?.variant != null) Text('Varijanta: ${cat!.variant}', style: AppText.ui(size: 12, color: Pal.inkSoft)),
