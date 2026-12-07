@@ -952,6 +952,12 @@ class PlanController extends ChangeNotifier {
         }
       }
     });
+    if (roomIds == null || roomIds.length > 1) {
+      selection = Selection.none;
+    } else {
+      selection = Selection(SelKind.room, roomIds.first);
+    }
+    notifyListeners();
     if (lights + switches + sockets == 0) return 'Sve prostorije već imaju rasvjetu, prekidače i utičnice.';
     return 'Dodano: ${[
       if (lights > 0) '$lights ${lights == 1 ? 'stropno svjetlo' : 'stropnih svjetala'}',
