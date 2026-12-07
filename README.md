@@ -79,6 +79,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - **Mjerenje u 3D-u** (ravnalo u alatnoj traci): klikni dvije točke na zidu, podu ili namještaju – izvana, u prvom ili trećem licu – i vidiš udaljenost, a kod kosih mjera i vodoravni razmak i visinu.
 - **Otvaranje i paljenje**: vrata, prozori i balkonska vrata, ormari, ladice, hladnjak, perilice i pećnica otvaraju se, a lampe, TV i kamin pale. U šetnji tipka E ili klik (na mobitelu dodir), izvana dvoklik. Zatvorena vrata ne propuštaju, a u šetnji se ne prolazi ni kroz namještaj ni kroz ogradu balkona.
 - Tri načina pogleda: **izvana** (orbit), **treće lice** (animirani lik hoda kućom, kamera ga prati i ne prolazi kroz zidove; povlačenje mišem okreće kameru, kotačić mijenja udaljenost) i **prvo lice**.
+- **Fizika kretanja** (prvo i treće lice): ubrzanje i kočenje s inercijom, klizanje uz zidove i namještaj (bez propadanja pri trčanju), skok na razmak s gravitacijom i doskokom, čučanj na C, glatko penjanje stubama; u prvom licu lagano ljuljanje glave pri hodu, a lik u trećem licu skuplja noge u skoku i saginje se u čučnju.
 - **Šetnja u prvom licu**: W A S D + miš, ili na mobitelu lijevi palac za hodanje i desni za gledanje; ne prolazi se kroz zidove, kroz vrata da. Položaj osobe vidi se uživo na tlocrtu. Brzi skok u prostoriju.
 - Traka „Idi u” lista se kotačićem miša ili povlačenjem; nakon odabira prostorije odmah se hoda tipkama (W A S D, strelice lijevo/desno okreću pogled), bez dodatnog klika u prikaz.
 

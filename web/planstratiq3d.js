@@ -2695,8 +2695,8 @@ class Engine {
     this.onEvent = null;
     this.setTime(this.time);
 
-    const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
-    const keyCodes = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft' };
+    const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyC']);
+    const keyCodes = { ' ': 'Space', c: 'KeyC', w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft' };
     const codeOf = (e) => e.code || keyCodes[e.key] || keyCodes[(e.key || '').toLowerCase()] || '';
     window.addEventListener('keydown', (e) => {
       const code = codeOf(e);
@@ -2919,6 +2919,7 @@ class Engine {
   }
 
   setMode(mode) {
+    this.body = null;
     if (mode === this.mode) return;
     queueMicrotask(() => this._applyNight());
     if (this.mode === 'orbit') this.savedOrbit = { pos: this.camera.position.clone(), target: this.orbit.target.clone() };
@@ -2960,6 +2961,7 @@ class Engine {
   }
 
   walkTo(x, y) {
+    this.body = null;
     if (this.mode === 'orbit') this.setMode('walk');
     // odmah se može hodati tipkama (bez dodatnog klika u prostoriju)
     this.kbd = true;
@@ -3232,11 +3234,11 @@ class Engine {
     } else if (this.mode === 'third') {
       text = touch
         ? (this.touch.move || this.touch.look ? '' : 'Lijevi palac za hodanje, desni za okretanje kamere.')
-        : 'Klikni u prikaz, pa W A S D za hodanje (Shift trčanje). Povuci mišem za okretanje kamere, kotačić za udaljenost.';
+        : 'Klikni u prikaz, pa W A S D za hodanje (Shift trčanje, razmak skok, C čučanj). Povuci mišem za okretanje kamere, kotačić za udaljenost.';
     } else if (touch) {
       text = this.touch.move || this.touch.look ? '' : 'Lijevi palac za hodanje, desni za gledanje okolo.';
     } else if (!this.fpv.isLocked) {
-      text = 'Klikni u prikaz za šetnju. W A S D za hodanje, Shift za trčanje, Esc za izlaz.';
+      text = 'Klikni u prikaz za šetnju. W A S D za hodanje, Shift trčanje, razmak skok, C čučanj, Esc za izlaz.';
     }
     if (this.meas?.on) {
       const n = this.meas.pts.length;
@@ -5830,24 +5832,77 @@ class Engine {
     }
     f -= this.touch.vz;
     s += this.touch.vx;
-    if (Math.abs(f) < 0.05 && Math.abs(s) < 0.05) return false;
     const len = Math.max(1, Math.hypot(f, s));
     f /= len;
     s /= len;
-    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN : WALK;
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
     dir.y = 0;
     dir.normalize();
     const rx = -dir.z, rz = dir.x;
-    const mx = (dir.x * f + rx * s) * speed * dt;
-    const mz = (dir.z * f + rz * s) * speed * dt;
+    const run = k.has('ShiftLeft') || k.has('ShiftRight');
     const p = this.camera.position;
-    const stuck = this._blocked(p.x, p.z);
-    if (stuck || !this._blocked(p.x + mx, p.z)) p.x += mx;
-    if (stuck || !this._blocked(p.x, p.z + mz)) p.z += mz;
-    p.y = EYE + this.fy + this._stairStep(p.x, p.z);
-    return true;
+    const sp = this._physics(p, dir.x * f + rx * s, dir.z * f + rz * s, run, dt);
+    const B = this.body;
+    // lagano ljuljanje glave pri hodu (jače pri trčanju), dip pri doskoku, niže pri čučnju
+    const amt = Math.min(1, sp / WALK);
+    const bob = B.air ? 0 : Math.sin(B.phase * 2) * (sp > WALK * 1.2 ? 0.045 : 0.025) * amt;
+    p.y = EYE * (1 - 0.38 * B.crouch) + this.fy + B.gy + B.y - B.land + bob;
+    return sp > 0.01 || B.air;
+  }
+
+  _physics(P, wx, wz, run, dt) {
+    const B = this.body || (this.body = { vx: 0, vz: 0, y: 0, vy: 0, air: false, gy: null, crouch: 0, land: 0, phase: 0 });
+    const k = this.keys;
+    const wantCrouch = k.has('KeyC');
+    B.crouch += ((wantCrouch ? 1 : 0) - B.crouch) * Math.min(1, dt * 10);
+    const mag = Math.min(1, Math.hypot(wx, wz));
+    const maxV = (run && B.crouch < 0.5 ? RUN : WALK) * (1 - 0.45 * B.crouch);
+    const tx = mag > 0.05 ? (wx / Math.max(1e-6, Math.hypot(wx, wz))) * maxV * mag : 0;
+    const tz = mag > 0.05 ? (wz / Math.max(1e-6, Math.hypot(wx, wz))) * maxV * mag : 0;
+    // na tlu: brzo ubrzanje, još brže kočenje; u zraku gotovo bez upravljanja
+    const speeding = tx * tx + tz * tz > B.vx * B.vx + B.vz * B.vz;
+    const a = B.air ? 1.5 : speeding ? 9 : 13;
+    const f = 1 - Math.exp(-dt * a);
+    B.vx += (tx - B.vx) * f;
+    B.vz += (tz - B.vz) * f;
+    if (Math.abs(B.vx) < 0.002) B.vx = 0;
+    if (Math.abs(B.vz) < 0.002) B.vz = 0;
+    // pomak u koracima (bez propadanja kroz tanke zidove pri trčanju)
+    const dist = Math.hypot(B.vx, B.vz) * dt;
+    const n = Math.max(1, Math.ceil(dist / 0.06));
+    for (let i = 0; i < n; i++) {
+      const mx = (B.vx * dt) / n, mz = (B.vz * dt) / n;
+      const stuck = this._blocked(P.x, P.z);
+      if (stuck || !this._blocked(P.x + mx, P.z)) P.x += mx;
+      else B.vx *= 0.2; // udarac u zid: brzina okomito na zid nestaje, uz zid se klizi dalje
+      if (stuck || !this._blocked(P.x, P.z + mz)) P.z += mz;
+      else B.vz *= 0.2;
+    }
+    // skok
+    if (k.has('Space') && !B.air && B.crouch < 0.5 && !B.jumpHeld) {
+      B.vy = 3.3;
+      B.air = true;
+    }
+    B.jumpHeld = k.has('Space');
+    if (B.air) {
+      B.vy -= 9.81 * 1.25 * dt;
+      B.y += B.vy * dt;
+      if (B.y <= 0) {
+        B.land = Math.min(0.14, -B.vy * 0.035);
+        B.y = 0;
+        B.vy = 0;
+        B.air = false;
+      }
+    }
+    B.land *= Math.exp(-dt * 9);
+    // stube: visina tla prati se glatko (bez trzaja po stepenicama)
+    const ground = this._stairStep(P.x, P.z);
+    if (B.gy == null || Math.abs(ground - B.gy) > 0.9) B.gy = ground;
+    else B.gy += (ground - B.gy) * Math.min(1, dt * 16);
+    const sp = Math.hypot(B.vx, B.vz);
+    if (!B.air && sp > 0.15) B.phase += dt * (5.5 + sp * 2.3);
+    return sp;
   }
 
   _emitPose(force) {
@@ -5924,39 +5979,37 @@ class Engine {
     s += this.touch.vx;
     const fx = -Math.sin(tp.yaw), fz = -Math.cos(tp.yaw);
     const rx = Math.cos(tp.yaw), rz = -Math.sin(tp.yaw);
-    let mx = fx * f + rx * s, mz = fz * f + rz * s;
-    const len = Math.hypot(mx, mz);
+    const mx = fx * f + rx * s, mz = fz * f + rz * s;
     const run = k.has('ShiftLeft') || k.has('ShiftRight');
-    const target = len > 0.05 ? (run ? RUN : WALK * 1.1) * Math.min(1, len) : 0;
-    tp.speed += (target - tp.speed) * Math.min(1, dt * 10);
-    if (len > 0.05) {
-      mx /= len;
-      mz /= len;
-      const want = Math.atan2(mx, mz);
+    const P = { x: tp.x, z: tp.z };
+    tp.speed = this._physics(P, mx, mz, run, dt);
+    const B = this.body;
+    if (P.x !== tp.x || P.z !== tp.z) {
+      tp.x = P.x;
+      tp.z = P.z;
+      this._emitPose(false);
+    }
+    // lik se okreće u smjeru kretanja
+    if (tp.speed > 0.08) {
+      const want = Math.atan2(B.vx, B.vz);
       let diff = want - tp.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       tp.heading += diff * Math.min(1, dt * 12);
     }
-    if (tp.speed > 0.01) {
-      const hx = Math.sin(tp.heading), hz = Math.cos(tp.heading);
-      const dx = hx * tp.speed * dt, dz = hz * tp.speed * dt;
-      const stuck = this._blocked(tp.x, tp.z);
-      if (stuck || !this._blocked(tp.x + dx, tp.z)) tp.x += dx;
-      if (stuck || !this._blocked(tp.x, tp.z + dz)) tp.z += dz;
-      this._emitPose(false);
-    }
-    // animacija hoda
+    // animacija: hod/trk, skok (noge skupljene), čučanj
     const a = this.avatar;
     const amt = Math.min(1, tp.speed / WALK);
-    tp.phase += dt * (4 + tp.speed * 3.2) * (amt > 0.02 ? 1 : 0);
-    const sw = Math.sin(tp.phase) * 0.62 * amt;
-    a.legs[0].rotation.x = sw;
-    a.legs[1].rotation.x = -sw;
-    a.arms[0].rotation.x = -sw * 0.8;
-    a.arms[1].rotation.x = sw * 0.8;
-    tp.off = this._stairStep(tp.x, tp.z);
-    a.root.position.set(tp.x, this.fy + tp.off + Math.abs(Math.cos(tp.phase)) * 0.035 * amt, tp.z);
+    const sw = B.air ? 0 : Math.sin(B.phase) * (0.62 + Math.max(0, tp.speed - WALK) * 0.12) * amt;
+    const tuck = B.air ? 0.55 : B.crouch * 0.9;
+    a.legs[0].rotation.x = sw - tuck;
+    a.legs[1].rotation.x = -sw - tuck * (B.air ? 0.4 : 1);
+    a.arms[0].rotation.x = -sw * 0.8 - (B.air ? 0.9 : 0);
+    a.arms[1].rotation.x = sw * 0.8 - (B.air ? 0.9 : 0);
+    a.torso.rotation.x = 0.06 * Math.min(1, tp.speed / RUN) + B.crouch * 0.25;
+    tp.off = B.gy + B.y;
+    a.root.scale.y = 1 - 0.28 * B.crouch;
+    a.root.position.set(tp.x, this.fy + tp.off - B.land * 0.6 + (B.air ? 0 : Math.abs(Math.cos(B.phase)) * 0.035 * amt), tp.z);
     a.root.rotation.y = tp.heading;
     this._thirdCamera(dt, false);
   }
@@ -5997,8 +6050,8 @@ class Engine {
     } else if (this.mode === 'walk') {
       const kb = this.kbd && this.keys.size > 0; // hodanje tipkama i bez zaključanog miša (nakon „Idi u”)
       const active = this.fpv.isLocked || this.touch.move || this.touch.look || kb;
-      if (this.fpv.isLocked || this.touch.move || kb) this._walk(dt);
-      if (active) this._emitPose(false);
+      const moving = this._walk(dt);
+      if (active || moving) this._emitPose(false);
       const nn = this.night || 0;
       this.indoor.intensity = 2.2 * (1 - 0.75 * nn);
       this.ambient.intensity = 0.55 * (1 - 0.7 * nn);
