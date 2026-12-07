@@ -2920,6 +2920,8 @@ class Engine {
 
   setMode(mode) {
     this.body = null;
+    if (this.seated && this.avatar) this.avatar.root.rotation.set(0, 0, 0);
+    this.seated = null;
     if (mode === this.mode) return;
     queueMicrotask(() => this._applyNight());
     if (this.mode === 'orbit') this.savedOrbit = { pos: this.camera.position.clone(), target: this.orbit.target.clone() };
@@ -2962,6 +2964,7 @@ class Engine {
 
   walkTo(x, y) {
     this.body = null;
+    this.seated = null;
     if (this.mode === 'orbit') this.setMode('walk');
     // odmah se može hodati tipkama (bez dodatnog klika u prostoriju)
     this.kbd = true;
@@ -5708,8 +5711,11 @@ class Engine {
   }
 
   _interact() {
+    if (this.seated) return this._standUp();
     const I = this._target();
-    if (I) this._toggle(I);
+    if (I) return this._toggle(I);
+    const g = this._seatTarget();
+    if (g) this._sit(g);
   }
 
   _animateInters(dt) {
@@ -5726,7 +5732,12 @@ class Engine {
         this.aimAt = now;
         const active = this.mode === 'third' || this.fpv.isLocked || this.touch.look || this.touch.move;
         const I = active ? this._target() : null;
-        const label = I ? this._label(I) : '';
+        let label = I ? this._label(I) : '';
+        if (this.seated) label = 'Ustani';
+        else if (!I && active) {
+          const g = this._seatTarget();
+          if (g) label = this._seatInfo(g.userData.data).lie ? 'Lezi' : 'Sjedni';
+        }
         if (label !== this.aim) {
           this.aim = label;
           this._updateHint();
@@ -5818,6 +5829,11 @@ class Engine {
 
   _walk(dt) {
     const k = this.keys;
+    if (this.seated) {
+      // bilo koja tipka za kretanje ili skok – ustani
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'Space'].some((c) => k.has(c)) || Math.hypot(this.touch.vx, this.touch.vz) > 0.3) this._standUp();
+      return false;
+    }
     let f = 0, s = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
     if (k.has('KeyS') || k.has('ArrowDown')) f -= 1;
@@ -5849,6 +5865,144 @@ class Engine {
     const bob = B.air ? 0 : Math.sin(B.phase * 2) * (sp > WALK * 1.2 ? 0.045 : 0.025) * amt;
     p.y = EYE * (1 - 0.38 * B.crouch) + this.fy + B.gy + B.y - B.land + bob;
     return sp > 0.01 || B.air;
+  }
+
+  // ------------------------------------------------------------------ sjedenje i ležanje (E)
+  _seatInfo(it) {
+    switch (it.shape) {
+      case 'chair': return { y: 0.46, lie: false };
+      case 'stool': return { y: it.h > 0.8 ? it.h - 0.03 : Math.min(it.h, 0.48), lie: false };
+      case 'sofa':
+      case 'sofa_corner': return { y: 0.44, lie: false, wide: true };
+      case 'bench':
+      case 'pouf': return { y: Math.min(it.h, 0.5), lie: false, wide: it.shape === 'bench' };
+      case 'swing': return { y: 0.5, lie: false };
+      case 'lounger': return { y: 0.38, lie: true, recline: 0.55 };
+      case 'bed': return { y: Math.max(0.35, Math.min(it.h, 0.6)), lie: true };
+    }
+    return null;
+  }
+
+  /// Sjedalo ispred lika: u prvom licu ono u što se gleda (do 2,2 m), u trećem najbliže ispred lika (do 1,4 m).
+  _seatTarget() {
+    if (this.mode === 'walk') {
+      this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+      this.raycaster.far = 2.2;
+      const hits = this.raycaster.intersectObjects(this.world.children, true);
+      this.raycaster.far = Infinity;
+      for (const h of hits) {
+        if (this._cutAway(h)) continue;
+        let o = h.object;
+        while (o && o.userData?.kind !== 'item') o = o.parent;
+        if (o && this._seatInfo(o.userData.data)) return o;
+        if (!h.object.material?.transparent) return null;
+      }
+      return null;
+    }
+    if (this.mode === 'third') {
+      const tp = this.tp;
+      let best = null, bd = 1.4;
+      const wp = new THREE.Vector3();
+      for (const g of this.itemGroups.values()) {
+        const it = g.userData.data;
+        if (!it || !this._seatInfo(it)) continue;
+        g.getWorldPosition(wp);
+        if (Math.abs(wp.y - this.fy) > 0.8) continue;
+        const dx = wp.x - tp.x, dz = wp.z - tp.z;
+        const d = Math.max(0, Math.hypot(dx, dz) - Math.min(it.w, it.d) / 2);
+        const front = dx * Math.sin(tp.heading) + dz * Math.cos(tp.heading);
+        if (d < bd && front > -0.2) { bd = d; best = g; }
+      }
+      return best;
+    }
+    return null;
+  }
+
+  _sit(g) {
+    const it = g.userData.data, info = this._seatInfo(it);
+    const wp = g.getWorldPosition(new THREE.Vector3());
+    const ry = g.rotation.y;
+    const fx = Math.sin(ry), fz = Math.cos(ry); // naprijed (lice sjedala)
+    const rx = Math.cos(ry), rz = -Math.sin(ry); // desno
+    const from = this.mode === 'walk' ? this.camera.position : new THREE.Vector3(this.tp.x, 0, this.tp.z);
+    // na širokom sjedalu (kauč, klupa) sjedni na mjesto najbliže liku
+    let lx = 0;
+    if (info.wide) lx = clamp((from.x - wp.x) * rx + (from.z - wp.z) * rz, -it.w / 2 + 0.35, it.w / 2 - 0.35);
+    const lz = info.lie ? (it.shape === 'bed' ? -it.d / 2 + 0.55 : -it.d / 2 + 0.6) : it.shape === 'stool' || it.shape === 'pouf' ? 0 : 0.06;
+    const sx = wp.x + rx * lx + fx * lz, sz = wp.z + rz * lx + fz * lz;
+    this.seated = { g, info, sx, sz, ry, base: wp.y, from: from.clone(), prevQuat: this.camera.quaternion.clone() };
+    this.body = null;
+    if (this.mode === 'walk') {
+      if (info.lie) {
+        this.camera.position.set(sx, wp.y + info.y + 0.22, sz);
+        // ležeći: pogled prema stropu, malo prema nogama
+        this.camera.quaternion.setFromEuler(new THREE.Euler(info.recline ? 0.35 : 1.1, Math.atan2(-fx, -fz), 0, 'YXZ'));
+      } else {
+        this.camera.position.set(sx, wp.y + info.y + 0.74, sz);
+        this.camera.quaternion.setFromEuler(new THREE.Euler(-0.08, Math.atan2(-fx, -fz), 0, 'YXZ'));
+      }
+    } else {
+      this.tp.x = sx;
+      this.tp.z = sz;
+      this.tp.heading = Math.atan2(fx, fz);
+    }
+    this._emitPose(true);
+  }
+
+  _standUp() {
+    const S = this.seated;
+    if (!S) return;
+    this.seated = null;
+    const it = S.g.userData.data;
+    const fx = Math.sin(S.ry), fz = Math.cos(S.ry), rx = Math.cos(S.ry), rz = -Math.sin(S.ry);
+    // ustani ispred sjedala (ili sa strane kreveta)
+    const cands = S.info.lie && it.shape === 'bed'
+      ? [[rx, rz, it.w / 2 + 0.4], [-rx, -rz, it.w / 2 + 0.4], [fx, fz, it.d / 2 + 0.4]]
+      : [[fx, fz, it.d / 2 + 0.4], [rx, rz, it.w / 2 + 0.4], [-rx, -rz, it.w / 2 + 0.4], [-fx, -fz, it.d / 2 + 0.4]];
+    const wp = S.g.getWorldPosition(new THREE.Vector3());
+    let px = S.from.x, pz = S.from.z;
+    for (const [dx, dz, d] of cands) {
+      const x = (S.info.wide ? S.sx : wp.x) + dx * d, z = (S.info.wide ? S.sz : wp.z) + dz * d;
+      if (!this._blocked(x, z)) { px = x; pz = z; break; }
+    }
+    if (this.mode === 'walk') {
+      this.camera.position.set(px, EYE + this.fy, pz);
+      const e = new THREE.Euler(0, Math.atan2(-fx, -fz), 0, 'YXZ');
+      this.camera.quaternion.setFromEuler(e);
+    } else {
+      this.tp.x = px;
+      this.tp.z = pz;
+      const a = this.avatar;
+      a.root.rotation.set(0, this.tp.heading, 0);
+    }
+    this.body = null;
+    this._emitPose(true);
+  }
+
+  /// Poza lika u trećem licu dok sjedi ili leži.
+  _seatedPose() {
+    const S = this.seated, a = this.avatar;
+    if (!S || !a) return;
+    if (S.info.lie) {
+      // na leđima, glava prema uzglavlju
+      a.root.rotation.set(0, 0, 0);
+      a.root.rotation.order = 'YXZ';
+      a.root.rotation.y = this.tp.heading;
+      a.root.rotation.x = -(Math.PI / 2 - (S.info.recline || 0));
+      a.root.position.set(S.sx, S.base + S.info.y + 0.12, S.sz);
+      for (const l of a.legs) l.rotation.x = 0;
+      for (const r of a.arms) r.rotation.x = 0.15;
+      a.torso.rotation.x = 0;
+    } else {
+      a.root.rotation.set(0, this.tp.heading, 0);
+      a.root.position.set(S.sx, S.base + S.info.y - 0.9, S.sz);
+      for (const l of a.legs) l.rotation.x = -1.45;
+      a.arms[0].rotation.x = -0.35;
+      a.arms[1].rotation.x = -0.35;
+      a.torso.rotation.x = -0.05;
+    }
+    a.root.scale.y = 1;
+    this.tp.off = S.base - this.fy + (S.info.lie ? 0.4 : S.info.y - 0.2);
   }
 
   _physics(P, wx, wz, run, dt) {
@@ -5963,6 +6117,14 @@ class Engine {
 
   _thirdUpdate(dt) {
     const k = this.keys, tp = this.tp;
+    if (this.seated) {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'Space'].some((c) => k.has(c)) || Math.hypot(this.touch.vx, this.touch.vz) > 0.3) this._standUp();
+      else {
+        this._seatedPose();
+        this._thirdCamera(dt, false);
+        return;
+      }
+    }
     let f = 0, s = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
     if (k.has('KeyS') || k.has('ArrowDown')) f -= 1;
