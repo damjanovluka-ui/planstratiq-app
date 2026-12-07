@@ -495,6 +495,15 @@ class PropertiesPanel extends StatelessWidget {
     }
 
     return [
+      const SectionTitle('Rasvjeta i utičnice'),
+      Text('Stropno svjetlo, prekidač uz vrata i utičnice uz zidove (u kupaonici i kuhinji iznad radne ploče). Postojeće se ne duplira.',
+          style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => _snack(context, c.wireRooms(roomIds: [r.id])),
+        icon: const Icon(Icons.electrical_services_outlined, size: 18),
+        label: const Text('Dodaj u ovu prostoriju'),
+      ),
       const SectionTitle('Opremi prostoriju'),
       Text('Postavi namještaj sam – uz zidove, mimo vrata i prozora, bez sudaranja. Postojeći namještaj u prostoriji se zamjenjuje (Ctrl+Z vraća).',
           style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
@@ -807,6 +816,15 @@ class PropertiesPanel extends StatelessWidget {
       StatRow('Tlocrtna (bruto) površina', fmtM2(st.footprint)),
       StatRow('Prostorija', '${st.rooms.length}'),
       StatRow('Vrata i prozori', '${st.doors} / ${st.windows}'),
+      const SectionTitle('Rasvjeta i utičnice'),
+      Text('U svaku prostoriju ove etaže: stropno svjetlo, prekidač uz vrata i utičnice uz zidove.',
+          style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => _snack(context, c.wireRooms()),
+        icon: const Icon(Icons.electrical_services_outlined, size: 18),
+        label: const Text('Dodaj u sve prostorije'),
+      ),
       const SectionTitle('Zidovi'),
       Row(children: [
         Expanded(
@@ -1009,3 +1027,7 @@ class _NoteEditorState extends State<_NoteEditor> {
 
 /// Zadnji odabrani stil za automatsko opremanje (pamti se dok je aplikacija otvorena).
 String _furnishStyle = 'skandi';
+
+void _snack(BuildContext context, String msg) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 6)));

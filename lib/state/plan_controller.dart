@@ -856,6 +856,110 @@ class PlanController extends ChangeNotifier {
     return m.variants[size.clamp(0, m.family.sizes.length - 1) * per];
   }
 
+  /// Rasvjeta i električne instalacije: u svaku prostoriju (ili samo [roomIds]) stropno svjetlo
+  /// u sredini, prekidač uz vrata (s unutarnje strane, 15 cm od dovratnika) i utičnice uz zidove
+  /// prema vrsti prostorije. Ono što već postoji se ne duplira.
+  String wireRooms({List<String>? roomIds}) {
+    var lights = 0, switches = 0, sockets = 0;
+    final rooms = [for (final r in plan.rooms) if (roomIds == null || roomIds.contains(r.id)) r];
+    if (rooms.isEmpty) return 'Na ovoj etaži nema prostorija.';
+    mutate(() {
+      for (final r in rooms) {
+        final poly = plan.roomPolygon(r);
+        if (poly.length < 3 || roomNetArea(plan, r) < 1.2) continue;
+        final sides = roomSides(plan, r).where((s) => s.length > 0.3).toList();
+        final inRoom = [for (final it in plan.items) if (pointInPolygon(it.pos, poly)) it];
+        final name = r.name.toLowerCase();
+        final type = RegExp('kuhinj').hasMatch(name) ? 'kitchen' : guessRoomType(r.name);
+
+        PlacedItem? onSide(CatalogItem ci, RoomSide s, double t) {
+          if (t < ci.w / 2 + 0.05 || t > s.length - ci.w / 2 - 0.05) return null;
+          if (s.doors.any((d) => t + ci.w / 2 > d.$1 - 0.02 && t - ci.w / 2 < d.$2 + 0.02)) return null;
+          final rot = math.atan2(-s.inward.dx, s.inward.dy);
+          final it = placeItem(ci, s.at(t, ci.d / 2 + 0.002), rotation: rot);
+          if (itemOverlaps(plan, it)) {
+            plan.items.remove(it);
+            return null;
+          }
+          return it;
+        }
+
+        // 1) stropno svjetlo
+        if (!inRoom.any((it) => collisionLayer(it.shape) == 'ceiling' || it.shape == 'light_point')) {
+          final ci = _pick('plafonjera', roomNetArea(plan, r) > 14 ? 1 : 0, 'skandi');
+          final it = placeItem(ci, labelPoint(poly));
+          if (itemOverlaps(plan, it)) {
+            plan.items.remove(it);
+          } else {
+            lights++;
+          }
+        }
+
+        // 2) prekidač uz svaka vrata (najviše dva po prostoriji)
+        final sw = _pick('el_prekidac', 0, 'skandi');
+        var n = 0;
+        for (final s in sides) {
+          for (final (d0, d1) in s.doors) {
+            if (n >= 2) break;
+            final mid = s.at((d0 + d1) / 2, 0);
+            if (inRoom.any((it) => it.shape == 'switch' && (it.pos - mid).distance < (d1 - d0) / 2 + 0.6)) {
+              n++;
+              continue;
+            }
+            // strana s više zida (kvaka je obično tamo), pa druga
+            final ts = (s.length - d1 > d0) ? [d1 + 0.15, d0 - 0.15] : [d0 - 0.15, d1 + 0.15];
+            for (final t in ts) {
+              if (onSide(sw, s, t) != null) {
+                switches++;
+                n++;
+                break;
+              }
+            }
+          }
+        }
+
+        // 3) utičnice
+        final have = inRoom.where((it) => const {'socket', 'socket_double', 'socket_high'}.contains(it.shape)).length;
+        final want = switch (type) {
+          'bath' => 1,
+          'hall' => 1,
+          'kitchen' => 4,
+          'living' => 4,
+          'office' => 3,
+          _ => 3,
+        };
+        if (have >= want) continue;
+        final high = type == 'bath' || type == 'kitchen';
+        final ci = high ? _pick('el_uticnica_v', 0, 'skandi') : _pick('el_uticnica2', 0, 'skandi');
+        var left = want - have;
+        // po jedna na svaki dulji zid, počevši od najduljih, ~40 cm od kuta (gdje obično stoji namještaj)
+        final order = [...sides]..sort((a, b) => b.length.compareTo(a.length));
+        for (var pass = 0; pass < 2 && left > 0; pass++) {
+          for (final s in order) {
+            if (left <= 0) break;
+            if (s.length < 1.2) continue;
+            final cands = pass == 0 ? [0.4, s.length - 0.4, s.length / 2] : [s.length / 2, s.length * 0.25, s.length * 0.75];
+            for (final t in cands) {
+              // iznad radne ploče: ne ispod prozora
+              if (high && s.windows.any((w) => t > w.$1 - 0.1 && t < w.$2 + 0.1 && w.$3 < 1.2)) continue;
+              if (onSide(ci, s, t) != null) {
+                sockets++;
+                left--;
+                break;
+              }
+            }
+          }
+        }
+      }
+    });
+    if (lights + switches + sockets == 0) return 'Sve prostorije već imaju rasvjetu, prekidače i utičnice.';
+    return 'Dodano: ${[
+      if (lights > 0) '$lights ${lights == 1 ? 'stropno svjetlo' : 'stropnih svjetala'}',
+      if (switches > 0) '$switches ${switches == 1 ? 'prekidač' : 'prekidača'}',
+      if (sockets > 0) '$sockets ${sockets == 1 ? 'utičnica' : 'utičnica'}',
+    ].join(', ')}. Broj i cijena su u „Pregled”.';
+  }
+
   /// Opremi prostoriju namještajem prema vrsti: bedroom | living | dining | bath | office | kids | hall.
   /// Namještaj se slaže uz zidove, zaobilazi vrata i prozore (visoki komadi) i ne sudara se.
   String furnishRoom(String roomId, String type, {String styleId = 'skandi', bool replace = true}) {
