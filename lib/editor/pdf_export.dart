@@ -7,7 +7,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
+import '../models/collision.dart';
 import '../models/geometry.dart';
+import '../models/plan.dart';
 import '../models/materials.dart';
 import '../models/shopping.dart';
 import '../state/plan_controller.dart';
@@ -32,12 +34,13 @@ class PdfOptions {
     this.costs = true,
     this.shopping = true,
     this.section = true,
+    this.electric = true,
   });
   Paper paper;
 
   /// Nazivnik mjerila (50, 100, 200…); 0 = automatski najveće mjerilo koje stane.
   int scale;
-  bool cover, plans, rooms, costs, shopping, section;
+  bool cover, plans, rooms, costs, shopping, section, electric;
 }
 
 @JS('psqPdf')
@@ -144,7 +147,7 @@ class _Pdf {
   }
 
   // ---------------------------------------------------------------- tlocrt
-  void planPage(int li) {
+  void planPage(int li, {bool electric = false}) {
     final plan = c.plan;
     final prev = plan.active;
     plan.active = li;
@@ -168,8 +171,9 @@ class _Pdf {
       }
       final den = bestDen!;
       final lvl = plan.levels.length > 1 ? plan.level.name : 'Tlocrt';
-      final p = newPage(bestSize!, 'Tlocrt – ${plan.level.name}');
-      final area = frame(p, plan.levels.length > 1 ? 'Tlocrt – $lvl' : 'Tlocrt', scaleLabel: '1:$den');
+      final sheet = electric ? (plan.levels.length > 1 ? 'Elektro – $lvl' : 'Elektroinstalacije') : (plan.levels.length > 1 ? 'Tlocrt – $lvl' : 'Tlocrt');
+      final p = newPage(bestSize!, electric ? 'Elektro – ${plan.level.name}' : 'Tlocrt – ${plan.level.name}');
+      final area = frame(p, sheet, scaleLabel: '1:$den');
       final cv = p.canvas;
 
       // PlanPainter crta u „px”; 1 px = 1/_vpm mm (kao na zaslonu 96 dpi)
@@ -179,8 +183,10 @@ class _Pdf {
       cv.save();
       cv.clipRect(Rect.fromLTRB(area.left, area.top, area.right, area.bottom - 8));
       cv.scale(1 / _vpm);
-      PlanPainter(PlanPaintState(plan: plan, scale: pxPerM, pan: pan, printMode: true)).paint(cv, areaPx.size + areaPx.topLeft);
+      PlanPainter(PlanPaintState(plan: plan, scale: pxPerM, pan: pan, printMode: true, electric: electric, dims: !electric))
+          .paint(cv, areaPx.size + areaPx.topLeft);
       cv.restore();
+      if (electric) _electricLegend(cv, area);
 
       // grafičko mjerilo
       final stepM = den <= 50 ? 1.0 : (den <= 200 ? 2.0 : 5.0);
@@ -200,6 +206,75 @@ class _Pdf {
     } finally {
       plan.active = prev;
     }
+  }
+
+  /// Legenda elektro-nacrta (gornji lijevi kut lista): simbol i broj komada na etaži.
+  void _electricLegend(Canvas cv, Rect area) {
+    final counts = <String, int>{};
+    for (final it in c.plan.items) {
+      if (electricShapes.contains(it.shape) || isSwitchable(it.shape)) counts[it.name] = (counts[it.name] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return;
+    final keys = counts.keys.toList()..sort();
+    final h = 7.0 + keys.length * 4.2 + 6;
+    final box = Rect.fromLTWH(area.left, area.top, 62, h);
+    cv.drawRect(box, Paint()..color = Colors.white);
+    cv.drawRect(box, stroke(0.2));
+    text(cv, 'LEGENDA', Offset(box.left + 3, box.top + 2), size: 2.3, w: FontWeight.w700, narrow: true);
+    var y = box.top + 7.5;
+    for (final k in keys) {
+      text(cv, k, Offset(box.left + 3, y), size: 2.3, maxW: 46, narrow: true);
+      text(cv, '${counts[k]} kom', Offset(box.right - 3, y), size: 2.3, align: TextAlign.right, narrow: true);
+      y += 4.2;
+    }
+    final dash = Paint()
+      ..color = const Color(0xFF1F6FB2)
+      ..strokeWidth = 0.3;
+    for (var x = box.left + 3; x < box.left + 11; x += 2) {
+      cv.drawLine(Offset(x, y + 1.4), Offset(x + 1.1, y + 1.4), dash);
+    }
+    text(cv, 'veza prekidač → svjetlo', Offset(box.left + 13, y), size: 2.2, color: Pal.muted, narrow: true);
+  }
+
+  /// Tablica elektroinstalacija po prostorijama (sve etaže).
+  void electricTable() {
+    final plan = c.plan;
+    final prev = plan.active;
+    final rows = <List<String>>[];
+    var total = 0.0;
+    try {
+      for (var li = 0; li < plan.levels.length; li++) {
+        plan.active = li;
+        final items = [for (final it in plan.items) if (electricShapes.contains(it.shape) || isSwitchable(it.shape)) it];
+        if (items.isEmpty) continue;
+        if (plan.levels.length > 1) rows.add([plan.level.name.toUpperCase(), '', '', '']);
+        for (final r in plan.rooms) {
+          final poly = plan.roomPolygon(r);
+          final inRoom = [for (final it in items) if (pointInPolygon(it.pos, poly)) it];
+          if (inRoom.isEmpty) continue;
+          final byName = <String, List<PlacedItem>>{};
+          for (final it in inRoom) {
+            (byName[it.name] ??= []).add(it);
+          }
+          rows.add(['   ${r.name}', '', '', '']);
+          for (final e in byName.entries) {
+            final price = e.value.fold<double>(0, (a, it) => a + (it.price ?? 0));
+            total += price;
+            rows.add(['      ${e.key}', '${e.value.length}', '', price > 0 ? fmtEur(price) : '—']);
+          }
+        }
+      }
+    } finally {
+      plan.active = prev;
+    }
+    if (rows.isEmpty) return;
+    table(
+      'Elektroinstalacije po prostorijama',
+      [('PROSTORIJA / ELEMENT', 5.6, TextAlign.left), ('KOM', 0.9, TextAlign.right), ('', 1.2, TextAlign.right), ('IZNOS', 1.6, TextAlign.right)],
+      rows,
+      footer: ['Ukupno okvirno', '', '', fmtEur(total)],
+      note: 'Okvirne cijene opreme (bez kabela, kutija i rada). Veze prekidača i svjetala prikazane su na elektro-nacrtu.',
+    );
   }
 
   // ---------------------------------------------------------------- naslovnica
@@ -390,6 +465,12 @@ class _Pdf {
       }
     }
     if (o.section && c.plan.section != null) sectionPage();
+    if (o.electric && hasElectric(c.plan)) {
+      for (var i = 0; i < c.plan.levels.length; i++) {
+        if (c.plan.levels[i].items.any((it) => electricShapes.contains(it.shape) || isSwitchable(it.shape))) planPage(i, electric: true);
+      }
+      electricTable();
+    }
     if (o.rooms) roomsPages();
     if (o.costs) costPages();
     if (o.shopping) shoppingPages();
@@ -476,3 +557,6 @@ Future<Uint8List> buildProjectPdf(PlanController c, PdfOptions o, {Uint8List? vi
     ..layout();
   return pdf.render();
 }
+
+/// Ima li projekt ijedan element elektroinstalacija ili svjetlo.
+bool hasElectric(Plan plan) => plan.levels.any((l) => l.items.any((it) => electricShapes.contains(it.shape) || isSwitchable(it.shape)));

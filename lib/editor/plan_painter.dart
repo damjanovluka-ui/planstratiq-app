@@ -46,7 +46,11 @@ class PlanPaintState {
     this.ceilingAt,
     this.usableArea,
     this.dims = true,
+    this.electric = false,
   });
+
+  /// Elektro-nacrt: samo instalacije i svjetla (namještaj se ne crta), veze prekidač → svjetlo uvijek vidljive.
+  final bool electric;
 
   /// Detaljne kote: unutarnje mjere prostorija, lanci otvora i oznake širina/visina otvora.
   final bool dims;
@@ -119,7 +123,7 @@ class PlanPainter extends CustomPainter {
     _rooms(canvas);
     _ceilingZones(canvas);
     _items(canvas, floor: true);
-    _drains(canvas);
+    if (!st.electric) _drains(canvas);
     _items(canvas, floor: false);
     _walls(canvas);
     _openings(canvas);
@@ -133,7 +137,8 @@ class PlanPainter extends CustomPainter {
     }
     _roomLabels(canvas);
     if (!st.preview && !st.printMode) _issues(canvas);
-    if (!st.preview) _notes(canvas);
+    if (!st.preview && !st.electric) _notes(canvas);
+    if (st.electric) _switchLinks(canvas, all: true);
     if (!st.preview && !st.printMode) {
       _switchLinks(canvas);
       _selectionOverlay(canvas);
@@ -857,6 +862,7 @@ class PlanPainter extends CustomPainter {
   void _items(Canvas canvas, {required bool floor}) {
     for (final it in plan.items) {
       if (floorShapes.contains(it.shape) != floor) continue;
+      if (st.electric && !(electricShapes.contains(it.shape) || isSwitchable(it.shape))) continue;
       _drawItem(canvas, it.pos, it.rotation, it.w, it.d, it.shape, Color(it.color),
           hovered: st.hover == Selection(SelKind.item, it.id));
     }
@@ -984,13 +990,16 @@ class PlanPainter extends CustomPainter {
 
   /// Elektro-nacrt: isprekidani luk od prekidača do svjetala koja pali.
   /// Vidi se kad je odabran prekidač, svjetlo ili drugi element instalacija.
-  void _switchLinks(Canvas canvas) {
-    if (st.selection.kind != SelKind.item) return;
-    final selIt = plan.itemById(st.selection.id);
-    if (selIt == null || !(electricShapes.contains(selIt.shape) || isSwitchable(selIt.shape))) return;
+  void _switchLinks(Canvas canvas, {bool all = false}) {
+    PlacedItem? selIt;
+    if (!all) {
+      if (st.selection.kind != SelKind.item) return;
+      selIt = plan.itemById(st.selection.id);
+      if (selIt == null || !(electricShapes.contains(selIt.shape) || isSwitchable(selIt.shape))) return;
+    }
     for (final sw in plan.items) {
       if (sw.shape != 'switch' || sw.links.isEmpty) continue;
-      final hot = sw.id == selIt.id || sw.links.contains(selIt.id);
+      final hot = all || sw.id == selIt!.id || sw.links.contains(selIt.id);
       final paint = Paint()
         ..color = hot ? const Color(0xFF1F6FB2) : const Color(0x991F6FB2)
         ..style = PaintingStyle.stroke
