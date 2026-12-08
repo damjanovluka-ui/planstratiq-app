@@ -152,7 +152,19 @@ class _Pdf {
     final prev = plan.active;
     plan.active = li;
     try {
-      final b = planBounds(plan);
+      var b = planBounds(plan);
+      if (electric) {
+        // elektro-nacrt: samo zgrada (bez parcele, bazena i auta) – veće mjerilo, čitljiviji simboli
+        final pts = [for (final w in plan.walls) ...[plan.nodePos(w.a), plan.nodePos(w.b)]];
+        if (pts.isNotEmpty) {
+          b = (
+            pts.map((p) => p.dx).reduce(math.min),
+            pts.map((p) => p.dy).reduce(math.min),
+            pts.map((p) => p.dx).reduce(math.max),
+            pts.map((p) => p.dy).reduce(math.max),
+          );
+        }
+      }
       if (b == null) return;
       final (minX, minY, maxX, maxY) = b;
       const extra = 1.6; // mjesto za kote izvan zgrade
