@@ -1215,6 +1215,8 @@ function buildItem(it, g, loader) {
     }
     case 'wardrobe': {
       cabinet(W, H, D, Math.max(2, Math.round(W / 0.5)));
+      b(W - 0.02, 0.07, 0.015, 0, 0.035, D / 2 - 0.004, darker(color, 0.3), { roughness: 0.7 });
+      b(W + 0.02, 0.025, D + 0.015, 0, H + 0.0125, 0.004, lighter(color, 0.04));
       // šipka i nešto odjeće
       const rod = cyl(0.012, 0.012, W - 0.06, 0, H * 0.74, -0.02, 0x9a9a9a, 8, metal);
       rod.rotation.z = Math.PI / 2;
@@ -1256,8 +1258,28 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'pouf': {
-      if (Math.abs(W - D) < 0.05) cyl(W / 2, W / 2, H, 0, H / 2, 0, color, 28, { roughness: 1 });
-      else b(W, H, D, 0, H / 2, 0, color, { roughness: 1 });
+      if (Math.abs(W - D) < 0.05) {
+        // okrugli pouf: zaobljeni rubovi, porub i gumbi
+        const R = W / 2, e = Math.min(0.06, H * 0.2);
+        const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(R - e * 0.6, 0)];
+        for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2); pts.push(new THREE.Vector2(R - e + Math.cos(a) * e, e + Math.sin(a) * e)); }
+        for (let i = 0; i <= 6; i++) { const a = (i / 6) * (Math.PI / 2); pts.push(new THREE.Vector2(R - e + Math.cos(a) * e, H - e + Math.sin(a) * e * 0.8)); }
+        pts.push(new THREE.Vector2(R * 0.3, H + 0.008), new THREE.Vector2(0, H));
+        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), mat(color, { tex: 'carpet', roughness: 1 }));
+        m.castShadow = m.receiveShadow = true;
+        tgt.add(m);
+        for (const y of [e * 0.35, H - e * 0.2]) {
+          const t = new THREE.Mesh(new THREE.TorusGeometry(R - e * 0.15, 0.007, 6, 48), mat(darker(color, 0.15)));
+          t.rotation.x = Math.PI / 2;
+          t.position.y = y;
+          tgt.add(t);
+        }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sphere(0.012, Math.cos(a) * R * 0.45, H + 0.002, Math.sin(a) * R * 0.45, darker(color, 0.2), 0.6); }
+        sphere(0.014, 0, H + 0.006, 0, darker(color, 0.2), 0.6);
+      } else {
+        soft(W, H, D, 0, H / 2, 0, color, Math.min(0.06, H * 0.25), { tex: 'carpet', roughness: 1 });
+        for (let i = 1; i < 3; i++) for (let j = 1; j < 3; j++) sphere(0.012, -W / 2 + (i * W) / 3, H + 0.003, -D / 2 + (j * D) / 3, darker(color, 0.2), 0.6);
+      }
       break;
     }
     case 'bench': {
@@ -1713,10 +1735,25 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'plant': {
-      cyl(W * 0.3, W * 0.24, H * 0.3, 0, H * 0.15, 0, 0xc9b8a0);
-      const r = rnd(7);
-      for (let i = 0; i < 6; i++) {
-        sphere(W * (0.22 + r() * 0.12), (r() - 0.5) * W * 0.4, H * (0.5 + r() * 0.35), (r() - 0.5) * W * 0.4, i % 2 ? color : lighter(color, 0.15), 1.2);
+      // keramička tegla s rubom, zemlja i lisnata biljka
+      const ph = Math.min(H * 0.32, 0.45), pr = Math.min(W, D) * 0.3;
+      const pot = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0, 0), new THREE.Vector2(pr * 0.78, 0), new THREE.Vector2(pr * 0.82, 0.02), new THREE.Vector2(pr, ph - 0.03),
+        new THREE.Vector2(pr * 1.06, ph - 0.02), new THREE.Vector2(pr * 1.06, ph), new THREE.Vector2(pr * 0.95, ph), new THREE.Vector2(pr * 0.92, ph - 0.03),
+      ], 32), mat(0xd9cfc2, { roughness: 0.55, double: true }));
+      pot.castShadow = pot.receiveShadow = true;
+      tgt.add(pot);
+      cyl(pr * 0.92, pr * 0.92, 0.01, 0, ph - 0.035, 0, 0x4a3426, 24, { roughness: 1 });
+      const leafH = H - ph * 0.8;
+      for (const m of plantMeshes('bush', Math.floor(W * 31 + H * 7) % 4, color, W / 0.95, leafH / 0.62, D / 0.95)) {
+        m.position.y = ph * 0.8;
+        tgt.add(m);
+      }
+      // stabljike
+      const r = rnd(Math.floor(W * 31));
+      for (let i = 0; i < 5; i++) {
+        const st = cyl(0.006, 0.008, leafH * 0.5, (r() - 0.5) * pr, ph + leafH * 0.2, (r() - 0.5) * pr, 0x5e6b3a, 5);
+        st.rotation.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
       }
       break;
     }
@@ -1908,9 +1945,30 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'bath': {
-      b(W, H, D, 0, H / 2, 0, 0xffffff, { roughness: 0.25 });
-      b(W - 0.12, 0.02, D - 0.12, 0, H - 0.05, 0, 0x9fc9e0, { roughness: 0.05 });
-      cyl(0.015, 0.015, 0.2, -W / 2 + 0.12, H + 0.08, 0, 0xcccccc, 10, metal);
+      // ugradbena kada: obloga, široki rub, udubljena posuda, slavina s izljevom
+      const white = { roughness: 0.18 };
+      const rim = 0.08;
+      // obloga: šuplja (vidi se posuda)
+      for (const sz of [-1, 1]) b(W, H - 0.02, 0.02, 0, (H - 0.02) / 2, sz * (D / 2 - 0.01), 0xfafafa, white);
+      for (const sx of [-1, 1]) b(0.02, H - 0.02, D - 0.04, sx * (W / 2 - 0.01), (H - 0.02) / 2, 0, 0xfafafa, white);
+      for (const sz of [-1, 1]) b(W, 0.03, rim, 0, H - 0.015, sz * (D / 2 - rim / 2), 0xffffff, white);
+      for (const sx of [-1, 1]) b(rim, 0.03, D - 2 * rim, sx * (W / 2 - rim / 2), H - 0.015, 0, 0xffffff, white);
+      const bw = W - 2 * rim, bd = D - 2 * rim, depth = Math.min(H - 0.1, 0.42);
+      const basin = new THREE.Mesh(new THREE.SphereGeometry(0.5, 40, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xf4f6f7, { roughness: 0.15, double: true }));
+      basin.scale.set(bw, depth * 2, bd);
+      basin.position.y = H - 0.005;
+      tgt.add(basin);
+      // otvor posude prekriva gornju plohu obloge
+      const lip = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.5, 40), mat(0xffffff, white));
+      lip.rotation.x = -Math.PI / 2;
+      lip.scale.set(bw, bd, 1);
+      lip.position.y = H + 0.001;
+      tgt.add(lip);
+      const tapX = -W / 2 + rim / 2;
+      cyl(0.018, 0.02, 0.12, tapX, H + 0.06, 0, 0xcfd2d4, 12, metal);
+      const sp = cyl(0.012, 0.012, 0.14, tapX + 0.06, H + 0.12, 0, 0xcfd2d4, 10, metal);
+      sp.rotation.z = Math.PI / 2;
+      for (const sz of [-1, 1]) { const k = cyl(0.02, 0.02, 0.03, tapX, H + 0.03, sz * 0.09, 0xcfd2d4, 12, metal); k.rotation.x = Math.PI / 2; }
       break;
     }
     case 'shower': {
@@ -1923,11 +1981,32 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'toilet': {
-      const bowl = cyl(W * 0.48, W * 0.36, 0.4, 0, 0.2, D * 0.1, 0xffffff, 32, { roughness: 0.2 });
-      bowl.scale.z = 1.35;
-      b(W, 0.38, 0.18, 0, 0.6, -D / 2 + 0.09, 0xffffff, { roughness: 0.2 });
-      const seat = cyl(W * 0.49, W * 0.49, 0.03, 0, 0.415, D * 0.1, 0xf6f6f6, 32);
-      seat.scale.z = 1.35;
+      const wh = { roughness: 0.15 };
+      // školjka: tokareni oblik, spljošten u jaje
+      const bowl = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0, 0), new THREE.Vector2(0.13, 0), new THREE.Vector2(0.14, 0.05), new THREE.Vector2(0.15, 0.2), new THREE.Vector2(0.19, 0.33),
+        new THREE.Vector2(0.2, 0.39), new THREE.Vector2(0.17, 0.4), new THREE.Vector2(0.12, 0.33),
+      ], 36), mat(0xffffff, { ...wh, double: true }));
+      bowl.scale.set(W / 0.4, 1, (D * 0.68) / 0.4);
+      bowl.position.z = D * 0.08;
+      bowl.castShadow = true;
+      tgt.add(bowl);
+      // daska i poklopac
+      const seat = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 36), mat(0xf7f7f5, { roughness: 0.3 }));
+      seat.rotation.x = Math.PI / 2;
+      seat.scale.set(W / 0.4, (D * 0.68) / 0.4, 0.6);
+      seat.position.set(0, 0.415, D * 0.08);
+      tgt.add(seat);
+      // vodokotlić (ako ga ima) ili ugradbena tipka
+      if (!(it.catalogId || '').startsWith('wc_viseci')) {
+        const tank = b(W * 0.92, 0.36, 0.17, 0, 0.6, -D / 2 + 0.09, 0xffffff, wh);
+        b(W * 0.96, 0.03, 0.19, 0, 0.795, -D / 2 + 0.095, 0xffffff, wh);
+        cyl(0.025, 0.025, 0.01, 0, 0.815, -D / 2 + 0.09, 0xcfd2d4, 16, metal);
+        tank.castShadow = true;
+      } else {
+        b(0.22, 0.15, 0.012, 0, 1.0, -D / 2 + 0.006, 0xe9eaeb, { roughness: 0.3 });
+        for (const sx of [-1, 1]) b(0.09, 0.11, 0.006, sx * 0.052, 1.0, -D / 2 + 0.015, 0xffffff, { roughness: 0.2 });
+      }
       break;
     }
     case 'tree': {
@@ -1939,16 +2018,19 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'hedge': {
-      const geo = new THREE.BoxGeometry(W, H, D, 6, 4, 2);
-      const p = geo.attributes.position;
-      const r = rnd(5);
-      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (1 + (r() - 0.5) * 0.06), p.getY(i) * (1 + (r() - 0.5) * 0.05), p.getZ(i) * (1 + (r() - 0.5) * 0.15));
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, mat(color, { roughness: 1 }));
-      m.position.y = H / 2;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      g.add(m);
+      // živica: niz lisnatih grmova uz tamnu jezgru (oblikovana, ravnog vrha)
+      const n = Math.max(1, Math.round(W / Math.max(0.5, Math.min(H, D) * 0.9)));
+      const step = W / n;
+      const core = new THREE.Mesh(new RoundedBoxGeometry(W * 0.94, H * 0.8, D * 0.7, 2, Math.min(0.15, D * 0.3)), mat(darker(color, 0.4), { roughness: 1 }));
+      core.position.y = H * 0.42;
+      core.castShadow = core.receiveShadow = true;
+      tgt.add(core);
+      for (let i = 0; i < n; i++) {
+        for (const m of plantMeshes('bush', (i * 7 + Math.floor(W * 10)) % 4, color, step / 0.62, H / 0.6, D / 0.7)) {
+          m.position.x = -W / 2 + step * (i + 0.5);
+          tgt.add(m);
+        }
+      }
       break;
     }
     case 'flowerbed': {
@@ -2067,9 +2149,41 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'grill': {
-      b(W, 0.8, D, 0, 0.4, 0, color, { roughness: 0.5, metalness: 0.3 });
-      const lid = cyl(D / 2, D / 2, W * 0.6, -W * 0.12, 0.8, 0, darker(color, 0.2), 24, { roughness: 0.4, metalness: 0.4 });
-      lid.rotation.z = Math.PI / 2;
+      const steel = { roughness: 0.35, metalness: 0.6 };
+      if (W < 0.85) {
+        // kuglasti roštilj na tri noge
+        const R = Math.min(W, D) / 2, y0 = Math.max(0.55, H - R * 1.6);
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(color, { ...steel, double: true }));
+        bowl.position.y = y0;
+        tgt.add(bowl);
+        const lid = new THREE.Mesh(new THREE.SphereGeometry(R * 1.01, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(color, steel));
+        lid.position.y = y0 + 0.01;
+        lid.scale.y = 0.85;
+        tgt.add(lid);
+        b(0.12, 0.02, 0.03, 0, y0 + R * 0.85 + 0.03, 0, 0x2a2a2a);
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const leg = cyl(0.014, 0.014, y0 + 0.05, Math.cos(a) * R * 0.55, (y0 - R * 0.6) / 2, Math.sin(a) * R * 0.55, 0x2a2a2a, 8, metal);
+          leg.rotation.set(Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18);
+        }
+        for (const sx of [-1, 1]) { const wh = cyl(0.07, 0.07, 0.03, sx * R * 0.6, 0.07, -R * 0.3, 0x1a1a1a, 16); wh.rotation.z = Math.PI / 2; }
+      } else {
+        // plinski roštilj: ormarić s vratima, bočne police, poklopac s ručkom, gumbi
+        const cw = W * 0.62, ch = 0.82;
+        b(cw, ch - 0.06, D * 0.9, 0, 0.06 + (ch - 0.06) / 2, 0, darker(color, 0.1), { roughness: 0.5, metalness: 0.3 });
+        for (const sx of [-1, 1]) b(cw / 2 - 0.01, ch - 0.18, 0.015, sx * (cw / 4), 0.06 + (ch - 0.12) / 2, D * 0.45 + 0.008, color, steel);
+        for (const sx of [-1, 1]) b(0.012, 0.18, 0.02, sx * 0.04, 0.5, D * 0.45 + 0.025, 0xb9bdc0, metal);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w2 = cyl(0.035, 0.035, 0.03, sx * (cw / 2 - 0.06), 0.035, sz * (D * 0.45 - 0.06), 0x1a1a1a, 12); w2.rotation.z = Math.PI / 2; }
+        b(W, 0.03, D * 0.85, 0, ch, 0, 0x2b2d30, { roughness: 0.6 });
+        for (const sx of [-1, 1]) b((W - cw) / 2 - 0.02, 0.02, D * 0.7, sx * (cw / 2 + (W - cw) / 4), ch + 0.005, 0, 0x3a3c3f, { tex: 'slats' });
+        b(cw, 0.12, 0.04, 0, ch - 0.07, D * 0.45 + 0.02, 0x2b2d30);
+        for (let i = 0; i < 4; i++) { const k = cyl(0.018, 0.018, 0.03, -cw * 0.3 + i * cw * 0.2, ch - 0.07, D * 0.45 + 0.05, 0xb9bdc0, 16, metal); k.rotation.x = Math.PI / 2; }
+        const hood = cyl(D * 0.4, D * 0.4, cw - 0.02, 0, ch + 0.02, -D * 0.02, color, 24, steel);
+        hood.rotation.z = Math.PI / 2;
+        hood.scale.set(1, 1, 0.9);
+        b(cw * 0.7, 0.025, 0.025, 0, ch + D * 0.3, D * 0.38, 0xb9bdc0, metal);
+        for (const sx of [-1, 1]) b(0.02, 0.06, 0.025, sx * cw * 0.33, ch + D * 0.27, D * 0.34, 0xb9bdc0, metal);
+      }
       break;
     }
     case 'trampoline': {
@@ -2547,12 +2661,63 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'car': {
-      b(W, H * 0.42, D, 0, 0.2 + H * 0.21, 0, color, { roughness: 0.25, metalness: 0.5 });
-      b(W * 0.88, H * 0.36, D * 0.48, 0, 0.2 + H * 0.42 + H * 0.17, -D * 0.04, 0x26303a, { roughness: 0.1, metalness: 0.3 });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const wh = cyl(0.33, 0.33, 0.22, sx * (W / 2 - 0.1), 0.33, sz * (D / 2 - 0.78), 0x161616, 24);
-        wh.rotation.z = Math.PI / 2;
+      // osobni auto: profil karoserije izvučen po širini, staklo, kotači s felgama, svjetla
+      const L = D, HH = H;
+      const sh = new THREE.Shape();
+      const P = [[-L / 2 + 0.06, 0.22], [L / 2 - 0.06, 0.22], [L / 2, 0.38], [L / 2 - 0.03, 0.66], [L / 2 - 0.25, 0.74], [L / 2 - 1.0, 0.84], [L / 2 - 1.6, HH - 0.03],
+        [-L / 2 + 1.05, HH], [-L / 2 + 0.4, 0.9], [-L / 2 + 0.05, 0.82], [-L / 2, 0.42]];
+      // donji rub s lukovima blatobrana iznad kotača
+      sh.moveTo(P[0][0], P[0][1]);
+      for (const cz of [-(L / 2 - 0.78), L / 2 - 0.78]) {
+        sh.lineTo(cz - 0.38, 0.22);
+        sh.lineTo(cz - 0.38, 0.32);
+        sh.absarc(cz, 0.32, 0.38, Math.PI, 0, true);
+        sh.lineTo(cz + 0.38, 0.22);
       }
+      for (const [x, y] of P.slice(1)) sh.lineTo(x, y);
+      sh.closePath();
+      const bodyW = W - 0.08;
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: bodyW, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 4 });
+      geo.rotateY(-Math.PI / 2);
+      geo.translate(bodyW / 2, 0, 0);
+      const body = new THREE.Mesh(geo, mat(color, { roughness: 0.22, metalness: 0.55 }));
+      body.castShadow = body.receiveShadow = true;
+      tgt.add(body);
+      // stakla (malo izvan karoserije: vjetrobran, krov ostaje u boji)
+      const gs = new THREE.Shape();
+      const G = [[L / 2 - 0.98, 0.86], [L / 2 - 1.56, HH - 0.06], [-L / 2 + 1.06, HH - 0.05], [-L / 2 + 0.43, 0.92]];
+      gs.moveTo(G[0][0] + 0.02, G[0][1]);
+      for (const [x, y] of G.slice(1)) gs.lineTo(x, y);
+      gs.closePath();
+      const gw = W + 0.004;
+      const gg = new THREE.ExtrudeGeometry(gs, { depth: gw, bevelEnabled: false });
+      gg.rotateY(-Math.PI / 2);
+      gg.translate(gw / 2, 0.012, 0);
+      const glass = new THREE.Mesh(gg, mat(0x1b2530, { roughness: 0.05, metalness: 0.6 }));
+      tgt.add(glass);
+      // srednji stup
+      for (const sx of [-1, 1]) b(0.012, HH - 0.95, 0.08, sx * (gw / 2 + 0.002), 0.9 + (HH - 0.95) / 2, -0.15, color, { roughness: 0.3, metalness: 0.5 });
+      // kotači
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) {
+        const z = sz * (L / 2 - 0.78), x = sx * (W / 2 - 0.15);
+        const tyre = cyl(0.32, 0.32, 0.22, x, 0.32, z, 0x151515, 28, { roughness: 0.9 });
+        tyre.rotation.z = Math.PI / 2;
+        const rim = cyl(0.2, 0.2, 0.02, x + sx * 0.11, 0.32, z, 0xc4c8cc, 20, { roughness: 0.25, metalness: 0.9 });
+        rim.rotation.z = Math.PI / 2;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          const sp = b(0.012, 0.15, 0.035, x + sx * 0.122, 0.32 + Math.cos(a) * 0.08, z + Math.sin(a) * 0.08, 0x8d9296, metal);
+          sp.rotation.x = -a;
+        }
+      }
+      // svjetla, maska, tablice, retrovizori
+      for (const sx of [-1, 1]) {
+        b(0.32, 0.08, 0.04, sx * (W / 2 - 0.25), 0.62, L / 2 - 0.02, 0xf4f6f8, { emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.1 });
+        b(0.3, 0.07, 0.04, sx * (W / 2 - 0.24), 0.7, -L / 2 + 0.03, 0xb3161b, { emissive: 0x7a0a0a, emissiveIntensity: 0.3, roughness: 0.2 });
+        b(0.05, 0.08, 0.14, sx * (W / 2 + 0.03), 0.93, L / 2 - 1.08, color, { roughness: 0.25, metalness: 0.5 });
+      }
+      b(W * 0.42, 0.1, 0.03, 0, 0.48, L / 2 + 0.005, 0x1a1a1a, { roughness: 0.6 });
+      for (const sz of [-1, 1]) b(0.52, 0.11, 0.01, 0, 0.42, sz * (L / 2 + 0.012), 0xf2f2f2, { roughness: 0.5 });
       break;
     }
     default:
