@@ -136,6 +136,33 @@ function noise(g, n, a, alpha, r) {
   }
 }
 const textures = {
+  grain: () => canvasTex('grain', 512, (g, n) => {
+    // godovi drva za namještaj: bez spojeva dasaka, sivo (boja dolazi od materijala)
+    const r = rnd(17);
+    g.fillStyle = '#e6e6e6';
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 140; i++) {
+      const y0 = r() * n, amp = 2 + r() * 7, f = 0.004 + r() * 0.01, ph = r() * 6;
+      const v = 150 + Math.floor(r() * 70);
+      g.strokeStyle = `rgba(${v},${v},${v},${0.25 + r() * 0.35})`;
+      g.lineWidth = 0.6 + r() * 1.8;
+      g.beginPath();
+      for (let x = -4; x <= n + 4; x += 8) {
+        const y = y0 + Math.sin(x * f * 6.28 + ph) * amp + Math.sin(x * 0.05 + ph) * 0.8;
+        if (x < 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    for (let k = 0; k < 2; k++) {
+      const x = r() * n, y = r() * n;
+      for (let j = 6; j > 0; j--) {
+        g.strokeStyle = `rgba(120,120,120,${0.08 * j})`;
+        g.beginPath();
+        g.ellipse(x, y, j * 4, j * 1.6, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+  }, 1),
   wood: () => canvasTex('wood', 512, (g, n) => {
     const r = rnd(3);
     const rows = 8;
@@ -927,6 +954,13 @@ function plantMeshes(kind, seed, color, sx, sy, sz) {
   return out;
 }
 
+const WOOD_SHAPES = new Set(['table', 'table_round', 'chair', 'bench', 'shelf', 'dresser', 'tv_stand', 'wardrobe', 'bed', 'bunk', 'crib', 'stool', 'vitrine', 'tall', 'box', 'wall_shelf', 'coat_rack', 'screen']);
+function isWoodColor(c) {
+  const hsl = {};
+  new THREE.Color(rgb(c)).getHSL(hsl);
+  return hsl.h > 0.03 && hsl.h < 0.15 && hsl.s > 0.18 && hsl.l > 0.15 && hsl.l < 0.8;
+}
+
 // Kvadri s blago zaobljenim bridovima: rubovi hvataju svjetlo pa namještaj izgleda kao pravi, a ne kao kocka.
 // Geometrije se dijele (ista mjera = ista geometrija); tanke ploče i staklo ostaju oštri.
 const boxGeoCache = new Map();
@@ -946,11 +980,14 @@ function boxGeo(w, h, d, opts) {
 }
 
 function buildItem(it, g, loader) {
+  // drveni namještaj: tijelo u boji drva dobije finu teksturu godova (umjesto glatke plastike)
+  const woodBody = WOOD_SHAPES.has(it.shape) && isWoodColor(it.color);
+  const woody = (c, opts) => (woodBody && c === it.color && (!opts || (!opts.tex && !opts.glass && !opts.metalness && !opts.emissive)) ? { ...(opts || {}), tex: 'grain', roughness: opts?.roughness ?? 0.6 } : opts);
   const W = it.w, D = it.d, H = it.h;
   const color = it.color;
   let tgt = g;
   const b = (w, h, d, x, y, z, c = color, opts) => {
-    const m = new THREE.Mesh(boxGeo(Math.max(w, 0.002), Math.max(h, 0.002), Math.max(d, 0.002), opts), mat(c, opts));
+    const m = new THREE.Mesh(boxGeo(Math.max(w, 0.002), Math.max(h, 0.002), Math.max(d, 0.002), opts), mat(c, woody(c, opts)));
     m.position.set(x, y, z);
     m.castShadow = h > 0.03;
     m.receiveShadow = true;
@@ -958,7 +995,7 @@ function buildItem(it, g, loader) {
     return m;
   };
   const cyl = (rt, rbot, h, x, y, z, c, seg = 24, opts) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rbot, h, seg), mat(c, opts));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rbot, h, seg), mat(c, woody(c, opts)));
     m.position.set(x, y, z);
     m.castShadow = true;
     m.receiveShadow = true;
