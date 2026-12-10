@@ -136,6 +136,28 @@ function noise(g, n, a, alpha, r) {
   }
 }
 const textures = {
+  weave: () => canvasTex('weave', 256, (g, n) => {
+    // tkanina presvlake: gusto tkanje (osnova i potka) s laganim mrljama tona
+    const r = rnd(29);
+    g.fillStyle = '#dcdcdc';
+    g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y += 2) {
+      for (let x = 0; x < n; x += 2) {
+        const v = 200 + Math.floor(r() * 40) + (((x + y) >> 1) % 2 ? 10 : -10);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(x, y, 2, 2);
+      }
+    }
+    for (let i = 0; i < 60; i++) {
+      const x = r() * n, y = r() * n, l = 4 + r() * 14;
+      g.strokeStyle = `rgba(150,150,150,${0.15 + r() * 0.2})`;
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (r() < 0.5 ? l : 0), y + (r() < 0.5 ? 0 : l));
+      g.stroke();
+    }
+  }, 0.18),
   grain: () => canvasTex('grain', 512, (g, n) => {
     // godovi drva za namještaj: bez spojeva dasaka, sivo (boja dolazi od materijala)
     const r = rnd(17);
@@ -954,6 +976,7 @@ function plantMeshes(kind, seed, color, sx, sy, sz) {
   return out;
 }
 
+const UPHOLSTERED = new Set(['sofa', 'sofa_corner', 'chair', 'bench', 'lounger', 'pouf', 'bed', 'bunk', 'coat_rack']);
 const WOOD_SHAPES = new Set(['table', 'table_round', 'chair', 'bench', 'shelf', 'dresser', 'tv_stand', 'wardrobe', 'bed', 'bunk', 'crib', 'stool', 'vitrine', 'tall', 'box', 'wall_shelf', 'coat_rack', 'screen']);
 function isWoodColor(c) {
   const hsl = {};
@@ -1048,6 +1071,7 @@ function buildItem(it, g, loader) {
   };
   // mekani (zaobljeni) kvadar: jastuci, presvlake, madraci – rubovi zaobljeni polumjerom r
   const soft = (w, h, d, x, y, z, c = color, r = 0.035, opts = { roughness: 1 }) => {
+    if (UPHOLSTERED.has(it.shape) && !opts.tex && !opts.metalness && !opts.glass) opts = { ...opts, tex: 'weave' };
     r = Math.min(r, w / 2 - 0.002, h / 2 - 0.002, d / 2 - 0.002);
     if (r < 0.004) return b(w, h, d, x, y, z, c, opts);
     const iw = w - 2 * r, ih = h - 2 * r;
@@ -1189,8 +1213,13 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'sofa_corner': {
+      const n0 = g.children.length;
       const lh = lift(it.legs ? 0.1 : 0.0001, W - 0.1, D - 0.1);
       const sd = Math.min(0.95, D), cw = Math.min(0.95, W), sh = 0.22;
+      // L-oblik: noga u praznom kutu premješta se u unutarnji kut
+      for (const o of g.children.slice(n0)) {
+        if (o.isMesh && o.position.x < -W / 2 + 0.35 && o.position.z > D / 2 - 0.35) o.position.set(W / 2 - cw + 0.05, o.position.y, -D / 2 + sd - 0.05);
+      }
       soft(W, sh, sd, 0, sh / 2, -D / 2 + sd / 2, darker(color, 0.12), 0.03);
       soft(cw, sh, D - sd, W / 2 - cw / 2, sh / 2, -D / 2 + sd + (D - sd) / 2, darker(color, 0.12), 0.03);
       const nS = Math.max(1, Math.round((W - 0.4) / 0.7)), sw = (W - 0.4) / nS;
@@ -1497,12 +1526,24 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'ac_indoor': {
-      // unutarnja jedinica klime visoko na zidu (gornji rub 2,35 m)
-      const yt = Math.min(2.35, (it.ceil ?? 2.57) - 0.15), z = -D / 2 + D / 2;
-      const body = b(W, H, D, 0, yt - H / 2, z, color, { roughness: 0.35 });
+      // unutarnja jedinica klime visoko na zidu (gornji rub 2,35 m): zaobljeno kućište, rešetka gore, lamela dolje
+      const yt = Math.min(2.35, (it.ceil ?? 2.57) - 0.15), z = 0;
+      const body = new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 3, Math.min(0.05, D * 0.35)), mat(color, { roughness: 0.3 }));
+      body.position.set(0, yt - H / 2, z);
       body.castShadow = true;
-      b(W * 0.92, 0.02, 0.02, 0, yt - H + 0.04, z + D / 2 - 0.02, darker(color, 0.4));
-      b(0.05, 0.012, 0.004, W / 2 - 0.08, yt - 0.08, z + D / 2 + 0.002, 0x7fd6ff, { emissive: 0x7fd6ff, emissiveIntensity: 0.6 });
+      tgt.add(body);
+      // prednja ploča i razdjelna linija
+      b(W - 0.03, H * 0.62, 0.004, 0, yt - H * 0.36, z + D / 2 + 0.001, lighter(color, 0.05), { roughness: 0.2 });
+      b(W - 0.04, 0.003, 0.004, 0, yt - H * 0.68, z + D / 2 + 0.003, darker(color, 0.25));
+      // usisna rešetka na vrhu
+      for (let x = -W / 2 + 0.05; x < W / 2 - 0.04; x += 0.025) b(0.008, 0.004, D * 0.6, x, yt + 0.001, z, darker(color, 0.35));
+      // ispuhna lamela (blago otvorena)
+      const fl = b(W * 0.86, 0.012, 0.06, 0, yt - H + 0.03, z + D / 2 - 0.02, lighter(color, 0.02), { roughness: 0.3 });
+      fl.rotation.x = -0.35;
+      b(W * 0.86, 0.03, D * 0.5, 0, yt - H + 0.04, z + 0.02, darker(color, 0.55));
+      // zaslon s temperaturom
+      b(0.07, 0.022, 0.003, W / 2 - 0.1, yt - H * 0.45, z + D / 2 + 0.004, 0x10161b, { roughness: 0.2 });
+      b(0.04, 0.01, 0.002, W / 2 - 0.1, yt - H * 0.45, z + D / 2 + 0.006, 0x7fd6ff, { emissive: 0x7fd6ff, emissiveIntensity: 0.8 });
       break;
     }
     case 'ac_outdoor':
@@ -2687,9 +2728,19 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'mailbox': {
-      cyl(0.03, 0.03, H - 0.3, 0, (H - 0.3) / 2, 0, 0x2a2a2a, 10, metal);
-      b(W, 0.3, D, 0, H - 0.15, 0, color, { roughness: 0.4, metalness: 0.3 });
-      b(W * 0.6, 0.02, 0.01, 0, H - 0.08, D / 2 + 0.005, 0x111111);
+      // sandučić na stupu: betonska stopa, kutija s kosim krovićem, otvor s poklopcem, pločica s imenom, bravica
+      const top = H - 0.32;
+      b(0.2, 0.06, 0.2, 0, 0.03, 0, 0x9a9a96, { tex: 'concrete' });
+      b(0.06, top, 0.06, 0, top / 2, 0, 0x2a2a2a, { roughness: 0.4, metalness: 0.5 });
+      const box = b(W, 0.3, D, 0, top + 0.15, 0, color, { roughness: 0.35, metalness: 0.4 });
+      box.castShadow = true;
+      const roof = b(W + 0.03, 0.02, D + 0.05, 0, top + 0.31, 0.01, darker(color, 0.15), { roughness: 0.35, metalness: 0.4 });
+      roof.rotation.x = 0.12;
+      b(W * 0.62, 0.035, 0.012, 0, top + 0.24, D / 2 + 0.006, darker(color, 0.25), { roughness: 0.4, metalness: 0.4 });
+      b(W * 0.55, 0.008, 0.004, 0, top + 0.24, D / 2 + 0.013, 0x111111);
+      b(0.11, 0.035, 0.004, 0, top + 0.1, D / 2 + 0.003, 0xd8d4cc, { roughness: 0.5 });
+      const lk = cyl(0.009, 0.009, 0.01, W / 2 - 0.05, top + 0.06, D / 2 + 0.005, 0xc9a55a, 12, metal);
+      lk.rotation.x = Math.PI / 2;
       break;
     }
     case 'carport': {
