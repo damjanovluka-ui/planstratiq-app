@@ -143,7 +143,7 @@ const textures = {
     g.fillRect(0, 0, n, n);
     for (let y = 0; y < n; y += 2) {
       for (let x = 0; x < n; x += 2) {
-        const v = 200 + Math.floor(r() * 40) + (((x + y) >> 1) % 2 ? 10 : -10);
+        const v = 214 + Math.floor(r() * 22) + (((x + y) >> 1) % 2 ? 6 : -6);
         g.fillStyle = `rgb(${v},${v},${v})`;
         g.fillRect(x, y, 2, 2);
       }
@@ -976,7 +976,7 @@ function plantMeshes(kind, seed, color, sx, sy, sz) {
   return out;
 }
 
-const UPHOLSTERED = new Set(['sofa', 'sofa_corner', 'chair', 'bench', 'lounger', 'pouf', 'bed', 'bunk', 'coat_rack']);
+const UPHOLSTERED = new Set(['sofa', 'sofa_corner', 'lounger', 'pouf', 'bed', 'bunk']);
 const WOOD_SHAPES = new Set(['table', 'table_round', 'chair', 'bench', 'shelf', 'dresser', 'tv_stand', 'wardrobe', 'bed', 'bunk', 'crib', 'stool', 'vitrine', 'tall', 'box', 'wall_shelf', 'coat_rack', 'screen']);
 function isWoodColor(c) {
   const hsl = {};
