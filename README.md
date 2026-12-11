@@ -101,6 +101,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Okolina po izboru: **susjedstvo** (susjedne kuće sa svojim vrtovima), **selo** (polja, rijetke kuće, puno drveća) ili **grad** (stambene zgrade); u daljini brežuljci.
 - Susjedne kuće (i zgrade u gradu) mogu se isključiti – ostaju ulica, polja i drveće.
 - **Krajolik**: brežuljci do ~900 m s poljima i šumama, livada oko kuće s travom i poljskim cvijećem, oblaci na nebu (u sumrak topliji, noću nestaju), izmaglica prema horizontu; tlo bez vidljivog ponavljanja uzorka.
+- **Dvorište**: pokošeni travnjak s pravim kratkim vlatima (ne ispod kuće, staza, prilaza i predmeta), gredica s trajnicama i cvijećem uz stražnju i bočne ograde; ljepše cvjetne gredice (drveni obrub, lisnate trajnice), vrtna kućica (obloga od dasaka, vrata, prozor, zabati, temelj), ležaljka (drveni okvir, kotačići, madrac, jastuk) i nadstrešnica za auto (grede, rogovi, krovne ploče, oluk).
 - Na tlocrtu se vidi rub parcele, ulica i površina parcele.
 - **Teren s nagibom** (0–25 %, pada prema ulici, od ulice, lijevo ili desno): okolina, ulica, ograda i susjedi prate nagib, kuća stoji na ravnoj zaravni 1,5 m oko zidova s potpornim zidom prema višem i zidom zaravni prema nižem terenu; nagib se vidi i u presjeku.
 

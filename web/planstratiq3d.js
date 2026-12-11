@@ -2167,13 +2167,21 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'flowerbed': {
-      b(W, 0.25, D, 0, 0.125, 0, 0x8a6b4f, { tex: 'concrete' });
-      b(W - 0.08, 0.02, D - 0.08, 0, 0.25, 0, 0x4a3626, { roughness: 1 });
-      const r = rnd(31);
-      const cols = [0xd9667a, 0xe8c04a, 0x8e6bc6, 0xf2f2f2];
-      const count = Math.min(80, Math.round(W * D * 18));
-      for (let i = 0; i < count; i++) {
-        sphere(0.05 + r() * 0.05, (r() - 0.5) * (W - 0.15), 0.32 + r() * 0.1, (r() - 0.5) * (D - 0.15), i % 3 ? 0x4f7f4a : cols[i % 4], 1);
+      // obrub od drvenih greda, zemlja, lisnate trajnice i cvjetovi
+      for (const sz of [-1, 1]) b(W, 0.25, 0.06, 0, 0.125, sz * (D / 2 - 0.03), 0x8a6b4f, { tex: 'grain', roughness: 0.8 });
+      for (const sx of [-1, 1]) b(0.06, 0.25, D - 0.12, sx * (W / 2 - 0.03), 0.125, 0, 0x8a6b4f, { tex: 'grain', roughness: 0.8 });
+      b(W - 0.1, 0.2, D - 0.1, 0, 0.12, 0, 0x4a3626, { roughness: 1 });
+      const r = rnd(Math.floor(W * 31 + D * 7));
+      const n = Math.max(1, Math.round(W / 0.55)), m = Math.max(1, Math.round(D / 0.55));
+      const pal = [0xe8506a, 0xf2d24b, 0xb48ad6, 0xf6f4ee, 0xf08a3c];
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const x = -W / 2 + 0.08 + (i + 0.5) * ((W - 0.16) / n), z = -D / 2 + 0.08 + (j + 0.5) * ((D - 0.16) / m);
+        for (const pm of plantMeshes('bush', (i * 3 + j) % 4, 0xFF5E8A4A, ((W - 0.16) / n) / 0.95, 0.45 / 0.62, ((D - 0.16) / m) / 0.95)) {
+          pm.position.set(x, 0.2, z);
+          tgt.add(pm);
+        }
+        const col = pal[Math.floor(r() * pal.length)];
+        for (let k = 0; k < 7; k++) sphere(0.028 + r() * 0.015, x + (r() - 0.5) * 0.3, 0.42 + r() * 0.2, z + (r() - 0.5) * 0.3, col, 0.8);
       }
       break;
     }
@@ -2266,10 +2274,22 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'lounger': {
-      b(W, 0.3, D, 0, 0.15, 0, 0xb9b9b4);
-      b(W - 0.06, 0.06, D * 0.7, 0, 0.33, D * 0.13, color, { roughness: 1 });
-      const back = b(W - 0.06, 0.06, D * 0.35, 0, 0.45, -D / 2 + 0.2, color, { roughness: 1 });
+      // ležaljka: okvir od drva/pletera na nogama, kotačići, madrac s podignutim naslonom
+      const fh = 0.28;
+      for (const sx of [-1, 1]) b(0.05, 0.06, D, sx * (W / 2 - 0.025), fh, 0, 0x8c6a48, { tex: 'grain', roughness: 0.7 });
+      b(W, 0.06, 0.05, 0, fh, D / 2 - 0.025, 0x8c6a48, { tex: 'grain', roughness: 0.7 });
+      for (let z = -D / 2 + 0.1; z < D / 2 - 0.05; z += 0.09) b(W - 0.1, 0.02, 0.06, 0, fh + 0.02, z, 0x9c7a56, { tex: 'grain', roughness: 0.7 });
+      for (const sx of [-1, 1]) {
+        b(0.05, fh, 0.05, sx * (W / 2 - 0.025), fh / 2, D / 2 - 0.06, 0x8c6a48, { tex: 'grain' });
+        const wh = cyl(0.07, 0.07, 0.04, sx * (W / 2 - 0.02), 0.07, -D / 2 + 0.1, 0x2a2a2a, 16);
+        wh.rotation.z = Math.PI / 2;
+      }
+      soft(W - 0.06, 0.07, D * 0.66, 0, fh + 0.07, D * 0.15, color, 0.03, { roughness: 1 });
+      const back = soft(W - 0.06, 0.07, D * 0.36, 0, fh + 0.22, -D / 2 + 0.24, color, 0.03, { roughness: 1 });
       back.rotation.x = 0.6;
+      const bf = b(W - 0.02, 0.04, D * 0.36, 0, fh + 0.17, -D / 2 + 0.25, 0x8c6a48, { tex: 'grain' });
+      bf.rotation.x = 0.6;
+      soft(0.4, 0.1, 0.18, 0, fh + 0.4, -D / 2 + 0.12, lighter(color, 0.2), 0.04).rotation.x = 0.6;
       break;
     }
     case 'umbrella': {
@@ -2347,18 +2367,45 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'shed': {
-      const wallH = H * 0.75;
-      b(W, wallH, D, 0, wallH / 2, 0, color, { roughness: 0.9 });
+      // vrtna kućica: obloga od dasaka, vrata s okvirom i ručkom, prozor, strehe s daskama, temelj
+      const wallH = H * 0.72;
+      b(W + 0.06, 0.1, D + 0.06, 0, 0.05, 0, 0x9a968c, { tex: 'concrete' });
+      b(W, wallH - 0.1, D, 0, 0.1 + (wallH - 0.1) / 2, 0, color, { tex: 'slats', roughness: 0.9 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b(0.08, wallH - 0.1, 0.08, sx * (W / 2 - 0.02), 0.1 + (wallH - 0.1) / 2, sz * (D / 2 - 0.02), darker(color, 0.2));
       const rh = H - wallH;
-      const half = Math.hypot(W / 2 + 0.15, rh);
+      const half = Math.hypot(W / 2 + 0.2, rh);
       for (const sx of [-1, 1]) {
-        const p = b(half, 0.04, D + 0.3, sx * (W / 4 + 0.04), wallH + rh / 2, 0, 0x4a4a4a);
-        p.rotation.z = -sx * Math.atan2(rh, W / 2 + 0.15);
+        const pnl = b(half, 0.04, D + 0.35, sx * (W / 4 + 0.05), wallH + rh / 2, 0, 0x4a4a4a, { tex: 'roof', roughness: 0.9 });
+        pnl.rotation.z = -sx * Math.atan2(rh, W / 2 + 0.2);
       }
-      b(0.8, 1.8, 0.02, 0, 0.9, D / 2 + 0.01, darker(color, 0.3));
+      // zabati (trokut) u boji obloge
+      const tri = new THREE.Shape();
+      tri.moveTo(-W / 2, 0);
+      tri.lineTo(W / 2, 0);
+      tri.lineTo(0, rh);
+      tri.closePath();
+      for (const sz of [-1, 1]) {
+        const gm = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), mat(color, { tex: 'slats', roughness: 0.9 }));
+        gm.position.set(0, wallH, sz * (D / 2) - (sz > 0 ? 0.03 : 0));
+        gm.castShadow = true;
+        tgt.add(gm);
+      }
+      // vrata
+      const dw = Math.min(0.9, W * 0.4);
+      b(dw + 0.1, 1.9, 0.03, -W * 0.12, 1.0, D / 2 + 0.01, lighter(color, 0.15));
+      b(dw, 1.82, 0.03, -W * 0.12, 0.98, D / 2 + 0.02, darker(color, 0.25), { tex: 'slats' });
+      const zb = b(dw * 1.05, 0.08, 0.02, -W * 0.12, 0.98, D / 2 + 0.04, darker(color, 0.35));
+      zb.rotation.z = Math.atan2(1.6, dw) * 0.5;
+      b(0.02, 0.12, 0.03, -W * 0.12 + dw / 2 - 0.08, 1.0, D / 2 + 0.05, 0x2a2a2a, metal);
+      // prozor
+      if (W > 1.6) {
+        b(0.6, 0.5, 0.04, W * 0.25, wallH * 0.62, D / 2 + 0.01, 0xf4f4f2);
+        b(0.5, 0.4, 0.02, W * 0.25, wallH * 0.62, D / 2 + 0.03, 0x33404b, { roughness: 0.1, metalness: 0.2 });
+        b(0.03, 0.4, 0.03, W * 0.25, wallH * 0.62, D / 2 + 0.04, 0xf4f4f2);
+        b(0.7, 0.04, 0.1, W * 0.25, wallH * 0.62 - 0.27, D / 2 + 0.05, darker(color, 0.2));
+      }
       break;
     }
-    // ---------------------------------------------------------------- dekoracija (zidna: stražnja strana -z uz zid)
     case 'mirror_round': {
       const yc = Math.max(1.0 + H / 2, 1.55);
       const fr = cyl(W / 2, W / 2, Math.max(0.02, D * 0.6), 0, yc, 0, color, 48, metal);
@@ -2799,8 +2846,18 @@ function buildItem(it, g, loader) {
       break;
     }
     case 'carport': {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b(0.12, H, 0.12, sx * (W / 2 - 0.06), H / 2, sz * (D / 2 - 0.06), color);
-      b(W + 0.3, 0.12, D + 0.3, 0, H + 0.06, 0, darker(color, 0.15));
+      // nadstrešnica za auto: stupovi s papučama, grede, rogovi, krovne ploče, oluk
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        b(0.12, H, 0.12, sx * (W / 2 - 0.06), H / 2, sz * (D / 2 - 0.06), color, { tex: 'grain' });
+        b(0.16, 0.04, 0.16, sx * (W / 2 - 0.06), 0.02, sz * (D / 2 - 0.06), 0x555555, metal);
+      }
+      for (const sx of [-1, 1]) b(0.08, 0.2, D + 0.3, sx * (W / 2 - 0.06), H - 0.1, 0, color, { tex: 'grain' });
+      for (let z = -D / 2 - 0.1; z <= D / 2 + 0.1; z += 0.6) b(W + 0.3, 0.14, 0.06, 0, H + 0.07, z, darker(color, 0.08), { tex: 'grain' });
+      const roof = b(W + 0.4, 0.03, D + 0.4, 0, H + 0.16, 0, 0x8a9096, { tex: 'slats', roughness: 0.5, metalness: 0.3 });
+      roof.rotation.x = 0.03;
+      const gt = cyl(0.06, 0.06, W + 0.4, 0, H + 0.08, D / 2 + 0.22, 0x8a8d8f, 10, metal);
+      gt.rotation.z = Math.PI / 2;
+      cyl(0.04, 0.04, H, W / 2 + 0.1, H / 2, D / 2 + 0.22, 0x8a8d8f, 8, metal);
       break;
     }
     case 'car': {
@@ -3637,7 +3694,8 @@ class Engine {
     this._chimneys(built, p);
     this._tgt = this.world;
     this._passive = false;
-    this._buildSite(p.site, p.projectId);
+    const ground = [p, ...(p.others || [])].find((L) => Math.abs(L.elevation || 0) < 0.1);
+    this._buildSite(p.site, p.projectId, ground ? ground.items : []);
     this._applyVisibility();
     this._updateSelectionHelper();
   }
@@ -4472,7 +4530,96 @@ class Engine {
 
   // ------------------------------------------------------------------ parcela i okolina
   // Sve je u koordinatama „uz ulicu” (a) i „prema ulici” (o): rub parcele prema ulici je na o = e.
-  _buildSite(site, seedKey) {
+  /// Travnjak u dvorištu: kratke vlati po cijelom travnjaku (ne ispod kuće, staza i predmeta)
+  /// i cvjetna gredica od trajnica uz stražnju i bočne ograde.
+  _lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, items, seed, fence) {
+    const r = rnd(seed * 17 + 3);
+    const [hx0, hz0, hx1, hz1] = hb;
+    const circles = [];
+    for (const it of items || []) {
+      if (!it || it.x == null || ['tree', 'cypress', 'shrub', 'shrub_flower', 'rug', 'rug_round'].includes(it.shape)) continue;
+      circles.push([it.x, it.y, Math.hypot(it.w || 0.5, it.d || 0.5) / 2 + 0.12]);
+    }
+    const blocked = (x, z, m = 0.25) => {
+      if (x > hx0 - m && x < hx1 + m && z > hz0 - m && z < hz1 + m) return true;
+      const { a, o } = toA(x, z);
+      if (paved.some(([A0, A1, O0, O1]) => a > A0 - 0.08 && a < A1 + 0.08 && o > O0 - 0.08 && o < O1 + 0.08)) return true;
+      return circles.some(([cx, cz, cr]) => (x - cx) ** 2 + (z - cz) ** 2 < cr * cr);
+    };
+    const area = (a1 - a0) * (e - oB);
+    const maxT = Math.min(this.hq ? 45000 : 9000, Math.round(area * (this.hq ? 70 : 15)));
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    // kratka trava
+    const turf = [];
+    for (let i = 0; i < maxT * 1.6 && turf.length < maxT; i++) {
+      const a = a0 + 0.1 + r() * (a1 - a0 - 0.2), o = oB + 0.1 + r() * (e - oB - 0.2);
+      const w = toW(a, o);
+      if (!blocked(w.x, w.z)) turf.push([w.x, w.z]);
+    }
+    if (turf.length) {
+      const im = new THREE.InstancedMesh(grassTuftGeo(), new THREE.MeshStandardMaterial({ color: 0x7f9c52, vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 }), turf.length);
+      turf.forEach(([x, z], i) => {
+        const k = 0.08 + r() * 0.06;
+        q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0));
+        m4.compose(p.set(x, -0.005, z), q, s.set(k * 1.8, k * (0.7 + r() * 0.5), k * 1.8));
+        im.setMatrixAt(i, m4);
+        const v = 0.85 + r() * 0.3;
+        im.setColorAt(i, c.setRGB(v, v * (0.95 + r() * 0.1), v * 0.85));
+      });
+      im.receiveShadow = true;
+      im.userData.noAO = true;
+      im.frustumCulled = false;
+      G.add(im);
+    }
+    if (!fence) return;
+    // trajnice i cvijeće uz ogradu (stražnja i bočne strane; ulična ostaje čista)
+    const tall = [], blooms = [];
+    const edge = (A0, O0, A1, O1, inA, inO) => {
+      const len = Math.hypot(A1 - A0, O1 - O0);
+      for (let t = 0.6; t < len - 0.6; t += 0.22 + r() * 0.25) {
+        if (fbm(t * 0.35, A0 + O0, seed + 3, 2) < 0.35) continue; // prekidi u gredici
+        const a = A0 + ((A1 - A0) * t) / len + inA * (0.25 + r() * 0.55), o = O0 + ((O1 - O0) * t) / len + inO * (0.25 + r() * 0.55);
+        const w = toW(a, o);
+        if (blocked(w.x, w.z, 0.4)) continue;
+        tall.push([w.x, w.z]);
+        if (r() < 0.55) blooms.push([w.x + (r() - 0.5) * 0.3, w.z + (r() - 0.5) * 0.3]);
+      }
+    };
+    edge(a0, oB, a1, oB, 0, 1);
+    edge(a0, oB, a0, e - 1.5, 1, 0);
+    edge(a1, oB, a1, e - 1.5, -1, 0);
+    if (tall.length) {
+      const im = new THREE.InstancedMesh(grassTuftGeo(), new THREE.MeshStandardMaterial({ color: 0x6f8f48, vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), tall.length);
+      tall.forEach(([x, z], i) => {
+        const k = 0.7 + r() * 0.6;
+        q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0));
+        m4.compose(p.set(x, -0.01, z), q, s.set(k * 1.5, k, k * 1.5));
+        im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.setRGB(0.8 + r() * 0.3, 0.9 + r() * 0.15, 0.7));
+      });
+      im.receiveShadow = true;
+      im.userData.noAO = true;
+      im.frustumCulled = false;
+      G.add(im);
+    }
+    if (blooms.length) {
+      const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.045, 1), new THREE.MeshStandardMaterial({ roughness: 0.7 }), blooms.length * 3);
+      const pal = [0xe8506a, 0xf2d24b, 0xb48ad6, 0xf6f4ee, 0xf08a3c, 0x6f8fd6];
+      let n = 0;
+      blooms.forEach(([x, z]) => {
+        const col = pal[Math.floor(r() * pal.length)];
+        for (let k = 0; k < 3; k++) {
+          m4.makeTranslation(x + (r() - 0.5) * 0.18, 0.35 + r() * 0.35, z + (r() - 0.5) * 0.18);
+          im.setMatrixAt(n, m4);
+          im.setColorAt(n++, c.set(col));
+        }
+      });
+      im.frustumCulled = false;
+      G.add(im);
+    }
+  }
+
+  _buildSite(site, seedKey, groundItems) {
     this.siteGroup = null;
     this.padGroup = null;
     if (!site || !site.slope) this._terrain(site || {}, null);
@@ -4549,6 +4696,19 @@ class Engine {
         slab(gateA - 1.6, gateA + 1.6, e, e + 2.15, -0.01, 0.125, mat(0xbdb8ae, { tex: 'paving', roughness: 0.9 }));
       }
     }
+
+    // površine popločenog prilaza i staze (na njima nema trave)
+    const paved = [];
+    if (site.driveway) {
+      const dA = door ? door.a : gateA;
+      const end = door ? door.o + 0.15 : hFront;
+      if (end < e) {
+        paved.push([gateA - 1.6, gateA + 1.6, Math.max(end, e - 6), e]);
+        if (door && Math.abs(dA - gateA) > 1.6) paved.push([Math.min(dA, gateA) - 0.6, Math.max(dA, gateA) + 0.6, end, end + 1.2]);
+        if (end < e - 6) paved.push([dA - 0.6, dA + 0.6, end, e - 6]);
+      }
+    }
+    this._lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, groundItems, Math.floor(r() * 1000), site.fence && site.fence !== 'none');
 
     // ograda po rubu parcele (s ulazom na strani ulice)
     if (site.fence && site.fence !== 'none') {
