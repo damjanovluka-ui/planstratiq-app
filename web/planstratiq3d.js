@@ -4619,6 +4619,159 @@ class Engine {
     }
   }
 
+  /// Gradske zgrade: stvarni prozori s okvirima i klupčicama, balkoni, prizemlje s izlozima i nadstrešnicama,
+  /// vijenci, ravni krov s atikom i strojarnicom ili kosi krov. Ponavljajući dijelovi su instancirani (brzo).
+  _cityBuildings(G, toW, ang, blocks, r, target) {
+    const parts = {};
+    const put = (key, m4) => (parts[key] || (parts[key] = [])).push(m4.clone());
+    const dummy = new THREE.Object3D();
+    const facadeCols = [0xe9e2d4, 0xd9c7a8, 0xc9d3d6, 0xe8d4c6, 0xd6d0c4, 0xb9b3a8, 0xf0ece4, 0xc7b39a];
+    const accentCols = [0x8a5a44, 0x5e7a8a, 0x6f7f68, 0xa8704a, 0x3f4347];
+    const tAng = target ? null : null;
+    for (const [ba, bo, bw, bd] of blocks) {
+      const kind = r() < 0.45 ? 'classic' : r() < 0.8 ? 'modern' : 'tower';
+      const floors = kind === 'classic' ? 4 + Math.floor(r() * 2) : kind === 'modern' ? 5 + Math.floor(r() * 3) : 9 + Math.floor(r() * 4);
+      const fh = 3.0, gh = 3.8, H = gh + (floors - 1) * fh;
+      const c = toW(ba + bw / 2, bo + bd / 2);
+      const grp = new THREE.Group();
+      grp.position.set(c.x, 0, c.z);
+      grp.rotation.y = -ang;
+      G.add(grp);
+      grp.updateMatrix();
+      const col = facadeCols[Math.floor(r() * facadeCols.length)];
+      const acc = accentCols[Math.floor(r() * accentCols.length)];
+      const box = (w, h, d, x, y, z, m, cast = true) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        scaleBoxUV(geo, w, h, d);
+        const o = new THREE.Mesh(geo, m);
+        o.position.set(x, y, z);
+        o.castShadow = cast;
+        o.receiveShadow = true;
+        grp.add(o);
+        return o;
+      };
+      const wallM = mat(col, { tex: kind === 'classic' && r() < 0.25 ? 'brick' : 'plaster', roughness: 0.95 });
+      box(bw, H, bd, 0, H / 2, 0, wallM);
+      // prizemlje: tamnija obloga (kamen/klinker), razdjelni vijenac
+      box(bw + 0.06, gh, bd + 0.06, 0, gh / 2, 0, mat(darker(col, 0.28), { tex: 'stone', roughness: 0.9 }));
+      box(bw + 0.2, 0.18, bd + 0.2, 0, gh + 0.09, 0, mat(lighter(col, 0.3), { roughness: 0.8 }));
+      if (kind === 'classic') for (let f = 2; f < floors; f++) box(bw + 0.08, 0.1, bd + 0.08, 0, gh + (f - 1) * fh, 0, mat(lighter(col, 0.25), { roughness: 0.8 }), false);
+      // lice zgrade prema ulici/parceli
+      const toT = target ? (() => { const dx = target.x - c.x, dz = target.z - c.z; const lx = dx * Math.cos(ang) + dz * Math.sin(ang), lz = -dx * Math.sin(ang) + dz * Math.cos(ang); return Math.abs(lx) / bw > Math.abs(lz) / bd ? [Math.sign(lx), 0] : [0, Math.sign(lz)]; })() : [0, -1];
+      const faces = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+      const winW = kind === 'classic' ? 1.2 : 1.5, winH = kind === 'classic' ? 1.6 : 1.5, step = kind === 'classic' ? 2.8 : 3.0;
+      const balc = kind !== 'classic' && r() < 0.8;
+      for (const [nx, nz] of faces) {
+        const len = nx ? bd : bw, half = (nx ? bw : bd) / 2;
+        const rot = Math.atan2(nx, nz); // lice gleda u (nx, nz)
+        const nCol = Math.max(1, Math.floor((len - 1.6) / step));
+        const off = (len - (nCol - 1) * step) / 2;
+        const front = nx === toT[0] && nz === toT[1];
+        const pos = (t, y, out) => [nx ? nx * (half + out) : -len / 2 + t, y, nz ? nz * (half + out) : -len / 2 + t];
+        const place = (key, t, y, out, sx, sy, sz) => {
+          const [x, yy, z] = pos(t, y, out);
+          dummy.position.set(nx ? x : x, yy, z);
+          dummy.rotation.set(0, rot, 0);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          put(key, grp.matrix.clone().multiply(dummy.matrix));
+        };
+        for (let i = 0; i < nCol; i++) {
+          const t = off + i * step;
+          // prizemlje
+          if (front) {
+            if (i % 3 === 1) {
+              place('door', t, 1.15, 0.05, 1.4, 2.3, 0.1);
+              place('canopy', t, 2.55, 0.6, 1.9, 0.08, 1.2);
+            } else {
+              place('glassLit', t, 1.55, 0.06, step - 0.5, 2.5, 0.05);
+              place('frame', t, 1.55, 0.03, step - 0.35, 2.65, 0.08);
+              if (r() < 0.5) place('awning', t, 3.15, 0.55, step - 0.3, 0.06, 1.1);
+            }
+          } else if (r() < 0.6) {
+            place('frame', t, 1.8, 0.03, winW + 0.12, winH * 0.8 + 0.12, 0.08);
+            place(r() < 0.35 ? 'glassLit' : 'glassDark', t, 1.8, 0.06, winW, winH * 0.8, 0.04);
+          }
+          // katovi
+          for (let f = 1; f < floors; f++) {
+            const y = gh + (f - 1) * fh + 1.55;
+            place('frame', t, y, 0.03, winW + 0.14, winH + 0.14, 0.08);
+            place(r() < 0.35 ? 'glassLit' : 'glassDark', t, y, 0.06, winW, winH, 0.04);
+            place('mullion', t, y, 0.085, 0.06, winH, 0.04);
+            place('sill', t, y - winH / 2 - 0.07, 0.1, winW + 0.25, 0.05, 0.22);
+            if (kind === 'classic') place('lintel', t, y + winH / 2 + 0.12, 0.05, winW + 0.3, 0.14, 0.08);
+            if (balc && (nx === 0) && i % 2 === 0 && f < floors) {
+              place('balcSlab', t, y - 0.95, 0.7, step - 0.4, 0.15, 1.4);
+              place('balcRail', t, y - 0.45, 1.38, step - 0.4, 1.0, 0.03);
+            }
+          }
+        }
+      }
+      // krov
+      if (kind === 'classic' && r() < 0.75) {
+        const rh = Math.min(bw, bd) * 0.32;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), mat(r() < 0.6 ? 0xa5533a : 0x55585c, { tex: 'roof', roughness: 0.9 }));
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(bw + 0.8, rh, bd + 0.8);
+        roof.position.y = H + rh / 2;
+        roof.castShadow = true;
+        grp.add(roof);
+        box(bw + 0.5, 0.25, bd + 0.5, 0, H + 0.05, 0, mat(lighter(col, 0.3), { roughness: 0.8 }));
+        for (let k = 0; k < 2; k++) box(0.6, rh * 0.8, 0.6, (r() - 0.5) * bw * 0.5, H + rh * 0.55, (r() - 0.5) * bd * 0.3, mat(0x9a5a44, { tex: 'brick' }));
+      } else {
+        // ravni krov: atika, strojarnica dizala, klima-jedinice, antena
+        const par = mat(kind === 'modern' ? acc : lighter(col, 0.1), { roughness: 0.8 });
+        for (const [w, d, x, z] of [[bw, 0.25, 0, bd / 2 - 0.125], [bw, 0.25, 0, -bd / 2 + 0.125], [0.25, bd, bw / 2 - 0.125, 0], [0.25, bd, -bw / 2 + 0.125, 0]]) box(w, 0.9, d, x, H + 0.45, z, par);
+        box(bw - 0.5, 0.05, bd - 0.5, 0, H + 0.03, 0, mat(0x6a6a68, { roughness: 1 }), false);
+        box(3.2, 2.6, 3.2, (r() - 0.5) * bw * 0.4, H + 1.3, (r() - 0.5) * bd * 0.3, mat(lighter(col, 0.05), { tex: 'plaster' }));
+        for (let k = 0; k < 4; k++) box(0.9, 0.7, 0.6, (r() - 0.5) * (bw - 3), H + 0.35, (r() - 0.5) * (bd - 3), mat(0xd6d8da, { roughness: 0.5 }));
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 6), mat(0x777777, { metalness: 0.6, roughness: 0.4 }));
+        ant.position.set(bw * 0.3, H + 1.5, -bd * 0.3);
+        grp.add(ant);
+        // modernim zgradama obojeni okviri uz rub
+        if (kind !== 'classic') for (const sx of [-1, 1]) box(0.5, H - gh, 0.5, sx * (bw / 2 - 0.2), gh + (H - gh) / 2, bd / 2 - 0.2, mat(acc, { roughness: 0.6 }));
+      }
+      // pločnik oko zgrade
+      const pvg = new THREE.BoxGeometry(bw + 6, 0.06, bd + 6);
+      scaleBoxUV(pvg, bw + 6, 0.06, bd + 6);
+      const pv = new THREE.Mesh(pvg, mat(0xbdb8ae, { tex: 'paving', roughness: 0.9 }));
+      pv.position.y = 0.0;
+      pv.receiveShadow = true;
+      grp.add(pv);
+    }
+    // instancirani dijelovi
+    const glassLit = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffcf8f, emissiveIntensity: 0 });
+    this.nightMats.push({ m: glassLit, e: 0.85 });
+    const M = {
+      frame: mat(0xf2f0ec, { roughness: 0.5 }),
+      mullion: mat(0xf2f0ec, { roughness: 0.5 }),
+      sill: mat(0xd8d4cc, { roughness: 0.7 }),
+      lintel: mat(0xefe9de, { roughness: 0.8 }),
+      glassDark: new THREE.MeshStandardMaterial({ color: 0x3d5160, roughness: 0.06, metalness: 0.55 }),
+      glassLit,
+      door: mat(0x3a3f44, { roughness: 0.3, metalness: 0.4 }),
+      canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
+      awning: mat(0xa83a32, { roughness: 0.9 }),
+      balcSlab: mat(0xd0ccc4, { tex: 'concrete', roughness: 0.9 }),
+      balcRail: mat(0, { glass: true }),
+    };
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    for (const [k, list] of Object.entries(parts)) {
+      const im = new THREE.InstancedMesh(unit, M[k], list.length);
+      list.forEach((m4, i) => im.setMatrixAt(i, m4));
+      im.castShadow = k !== 'balcRail' && k !== 'glassLit' && k !== 'glassDark';
+      im.receiveShadow = true;
+      im.frustumCulled = false;
+      if (k === 'awning') {
+        const cc = new THREE.Color();
+        const pal = [0xa83a32, 0x2f5a8a, 0x3f6b3a, 0xd9b25a, 0x5a5a5a];
+        list.forEach((_, i) => im.setColorAt(i, cc.set(pal[i % pal.length])));
+        im.material = mat(0xffffff, { roughness: 0.9 });
+      }
+      G.add(im);
+    }
+  }
+
   _buildSite(site, seedKey, groundItems) {
     this.siteGroup = null;
     this.padGroup = null;
@@ -4666,7 +4819,14 @@ class Engine {
     };
     const env = site.env || 'suburb';
     const meadow = env === 'city' ? 0x9aa58a : 0xb4b090;
-    this.ground.material = detailGround(mat(env === 'none' ? 0xa9bb92 : meadow, { tex: 'grass', roughness: 1 }), 1);
+    this.ground.material = env === 'city' ? mat(0xb3afa6, { tex: 'paving', roughness: 0.95 }) : detailGround(mat(env === 'none' ? 0xa9bb92 : meadow, { tex: 'grass', roughness: 1 }), 1);
+    if (env === 'city') {
+      // zeleni pojas oko parcele i parkiralište uz bočnu stranu
+      slab(a0 - 4, a1 + 4, oB - 4, e, -0.014, 0.008, detailGround(mat(0x7f9a58, { tex: 'lawn', roughness: 1 }), 0.55), false);
+      const asph = mat(0x5d6063, { tex: 'asphalt', roughness: 0.95 });
+      slab(a1 + 5, a1 + 15, oB, e, -0.01, 0.015, asph, false);
+      for (let o = oB + 0.5; o < e - 2.5; o += 2.6) slab(a1 + 5.2, a1 + 10, o, o + 0.1, 0.006, 0.002, mat(0xf0f0ee, { roughness: 0.6 }), false);
+    }
 
     // travnjak parcele
     slab(a0, a1, oB, e, -0.012, 0.01, detailGround(mat(0x84a35c, { tex: 'lawn', roughness: 1 }), 0.55));
@@ -4790,24 +4950,12 @@ class Engine {
       }
     }
     if (env === 'city' && site.neighbors !== false) {
-      // stambene zgrade uokolo
-      const facade = mat(0xe3ddd3, { tex: 'facadeWin', roughness: 0.9 });
+      // stambene zgrade uokolo: preko ulice niz zgrada, sa strana parcele i iza nje (s razmakom za dvorišta)
       const blocks = [];
-      for (let a = a0 - 90; a < a1 + 90; a += 34) blocks.push([a, e + 14, 26, 14 + r() * 6]);
-      for (const dir of [-1, 1]) for (let k = 0; k < 2; k++) blocks.push([dir < 0 ? a0 - 6 - 30 * (k + 1) : a1 + 6 + 30 * k, oB - 4, 24, e - oB - 2]);
-      for (let a = a0 - 60; a < a1 + 60; a += 36) blocks.push([a, oB - 40, 28, 16]);
-      for (const [ba, bo, bw, bd] of blocks) {
-        const h = 9 + Math.floor(r() * 5) * 3;
-        const m = slab(ba, ba + bw, bo, bo + bd, 0, h, facade, true);
-        if (m) {
-          const win = new THREE.MeshStandardMaterial({ color: 0x2b3640, emissive: 0xffc98a, emissiveIntensity: 0, transparent: true, opacity: 0.0 });
-          this.nightMats.push({ m: win, e: 0.6, op: 0.55 });
-          const glow = m.clone();
-          glow.material = win;
-          glow.scale.set(1.004, 0.98, 1.004);
-          G.add(glow);
-        }
-      }
+      for (let a = a0 - 96; a < a1 + 96; a += 32) blocks.push([a, e + 15, 24 + r() * 4, 13 + r() * 4]);
+      for (const dir of [-1, 1]) for (let k = 0; k < 2; k++) blocks.push([dir < 0 ? a0 - 14 - 30 * (k + 1) + 6 : a1 + 14 + 30 * k, oB + 2, 22, Math.min(18, e - oB - 6)]);
+      for (let a = a0 - 70; a < a1 + 70; a += 34) blocks.push([a, oB - 34, 26, 15]);
+      this._cityBuildings(G, toW, ang, blocks, r, toW((a0 + a1) / 2, (oB + e) / 2));
     }
     // stabla po okolici i drvored uz ulicu
     const n = env === 'city' ? 40 : env === 'countryside' ? 260 : 120;
