@@ -19,7 +19,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Prostorije se **prepoznaju same** iz zatvorenih zidova (i nepravilnih oblika); zidovi se dijele na T-spojevima i križanjima.
 - Pomicanje zida povlačenjem (spojeni zidovi prate), pomicanje kuta, pomicanje cijele prostorije.
 - Vrata, prozori, balkonska vrata i prolazi; šarke i smjer otvaranja vrata.
-- **Gradska okolina:** stambene zgrade triju tipova (klasične s kosim krovom i vijencima, moderne s balkonima i staklenim ogradama, neboderi), pravi prozori s okvirima, klupčicama i noćnim svjetlom, prizemlje s izlozima, ulazima i tendama, ravni krovovi s atikom i strojarnicom, popločeni grad sa zelenim pojasom i parkiralištem.
+- **Gradska okolina:** stambene zgrade triju tipova (klasične s kosim krovom i vijencima, moderne s balkonima i staklenim ogradama, neboderi), pravi prozori s okvirima, klupčicama i noćnim svjetlom, prizemlje s izlozima, ulazima i tendama, ravni krovovi s atikom i strojarnicom, popločeni grad sa zelenim pojasom i parkiralištem; parkirani auti uz rubnjake i na parkiralištu, pješački prijelazi sa semaforima i klupe uz drvored.
 - **Izvedbe otvora**: vrata krilna, dvokrilna, klizna (po zidu, s vodilicom), klizna u zid i harmonika; prozori krilni, klizni i fiksni; balkonska vrata krilna ili klizna stijena – s pravim simbolima na tlocrtu i otvaranjem u 3D-u.
 - Alat za mjerenje, mjerilo, zoom prema mišu, pinch-zoom na dodir; povlačenje praznog papira ili strelice (bez odabira) pomiču nacrt.
 - **Bilješke** (alat N): tekst na žutom (ili drugom) papiriću na tlocrtu, povlači se, uređuje u svojstvima i ispisuje u PDF-u.

@@ -2971,6 +2971,7 @@ class Engine {
 
     this.sky = new Sky();
     this.sky.scale.setScalar(900);
+    this.sky.userData.noAO = true;
     const u = this.sky.material.uniforms;
     u.turbidity.value = 3.5;
     u.rayleigh.value = 1.1;
@@ -4753,7 +4754,7 @@ class Engine {
       canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
       awning: mat(0xa83a32, { roughness: 0.9 }),
       balcSlab: mat(0xd0ccc4, { tex: 'concrete', roughness: 0.9 }),
-      balcRail: mat(0, { glass: true }),
+      balcRail: new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
     };
     const unit = new THREE.BoxGeometry(1, 1, 1);
     for (const [k, list] of Object.entries(parts)) {
@@ -4762,6 +4763,7 @@ class Engine {
       im.castShadow = k !== 'balcRail' && k !== 'glassLit' && k !== 'glassDark';
       im.receiveShadow = true;
       im.frustumCulled = false;
+      im.userData.cityPart = k;
       if (k === 'awning') {
         const cc = new THREE.Color();
         const pal = [0xa83a32, 0x2f5a8a, 0x3f6b3a, 0xd9b25a, 0x5a5a5a];
@@ -4956,6 +4958,75 @@ class Engine {
       for (const dir of [-1, 1]) for (let k = 0; k < 2; k++) blocks.push([dir < 0 ? a0 - 14 - 30 * (k + 1) + 6 : a1 + 14 + 30 * k, oB + 2, 22, Math.min(18, e - oB - 6)]);
       for (let a = a0 - 70; a < a1 + 70; a += 34) blocks.push([a, oB - 34, 26, 15]);
       this._cityBuildings(G, toW, ang, blocks, r, toW((a0 + a1) / 2, (oB + e) / 2));
+      // parkirani auti uz rubnjake i na parkiralištu
+      const carCols = [0xb8bcc0, 0x1d1f22, 0xf2f2f0, 0x7a1f22, 0x2b4a72, 0x5c6366, 0x8a8f6a, 0xc9b48a];
+      const car = (a, o, yaw) => {
+        const g = new THREE.Group();
+        buildItem({ shape: 'car', w: 1.8, d: 4.3 + r() * 0.4, h: 1.45, color: carCols[Math.floor(r() * carCols.length)], x: 0, y: 0 }, g, null);
+        const c = toW(a, o);
+        g.position.set(c.x, 0.02, c.z);
+        g.rotation.y = -ang + yaw;
+        G.add(g);
+      };
+      const cross = [a0 - 14, a1 + 22];
+      const nearCross = (a) => cross.some((x) => Math.abs(a - x) < 7);
+      for (let a = a0 - 70; a < a1 + 70; a += 5.6 + r() * 3) {
+        if (nearCross(a)) continue;
+        if (r() < 0.55) car(a, e + 3.2, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+        if (r() < 0.6) car(a + 2, e + 8.1, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+      }
+      for (let o = oB + 1.8; o < e - 2.5; o += 2.6) if (r() < 0.45) car(a1 + 7.6, o, Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI));
+      // pješački prijelazi (zebra) i semafori
+      const zebra = mat(0xf4f4f2, { roughness: 0.6 });
+      const tlPole = mat(0x2f3235, { metalness: 0.5, roughness: 0.5 });
+      for (const ca of cross) {
+        for (let o = e + 2.5; o < e + 8.9; o += 0.9) slab(ca - 2, ca + 2, o, o + 0.5, 0.013, 0.003, zebra, false);
+        slab(ca - 2.4, ca + 2.4, e + 2.15, e + 2.2, 0.014, 0.003, zebra, false);
+        for (const [po, dir] of [[e + 1.7, 1], [e + 9.7, -1]]) {
+          const c = toW(ca + 2.6, po);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.2, 8), tlPole);
+          pole.position.set(c.x, 1.6, c.z);
+          pole.castShadow = true;
+          G.add(pole);
+          const head = new THREE.Group();
+          head.position.set(c.x, 2.8, c.z);
+          head.rotation.y = -ang + (dir > 0 ? 0 : Math.PI);
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.85, 0.25), tlPole);
+          head.add(box);
+          [0xd23a2a, 0xe0a020, 0x2ab04a].forEach((col, i) => {
+            const lm = new THREE.MeshStandardMaterial({ color: i === 2 ? col : darker(col, 0.6), emissive: col, emissiveIntensity: i === 2 ? 1.2 : 0.05 });
+            const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 14), lm);
+            l.rotation.x = Math.PI / 2;
+            l.position.set(0, 0.26 - i * 0.26, 0.14);
+            head.add(l);
+          });
+          // pješački semafor s gumbom
+          const ped = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.4, 0.18), tlPole);
+          ped.position.set(0, -0.75, 0);
+          head.add(ped);
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, emissive: 0xe03a2a, emissiveIntensity: 1 }));
+          pl.position.set(0, -0.68, 0.092);
+          head.add(pl);
+          G.add(head);
+        }
+      }
+      // putokaz i klupe uz drvored
+      const bench = mat(0x6b4a32, { tex: 'grain' });
+      for (let a = a0 - 40; a < a1 + 40; a += 26) {
+        if (nearCross(a)) continue;
+        const c = toW(a + 6, e + 10.6);
+        const bg = new THREE.Group();
+        bg.position.set(c.x, 0.12, c.z);
+        bg.rotation.y = -ang + Math.PI;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.45), bench);
+        seat.position.y = 0.45;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.05), bench);
+        back.position.set(0, 0.72, -0.22);
+        for (const sx of [-0.7, 0.7]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.45), tlPole); lg.position.set(sx, 0.22, 0); bg.add(lg); }
+        bg.add(seat, back);
+        bg.traverse((o) => { o.castShadow = true; });
+        G.add(bg);
+      }
     }
     // stabla po okolici i drvored uz ulicu
     const n = env === 'city' ? 40 : env === 'countryside' ? 260 : 120;

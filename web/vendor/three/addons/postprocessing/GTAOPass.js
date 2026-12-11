@@ -513,7 +513,7 @@ class GTAOPass extends Pass {
 
 			cache.set( object, object.visible );
 
-			if ( object.isPoints || object.isLine || object.userData.noAO || ( object.material && object.material.transparent ) ) object.visible = false; // Planstratiq: lišće i staklo bez AO
+			if ( object.isPoints || object.isLine || object.isSprite || object.userData.noAO || ( object.material && object.material.transparent ) ) object.visible = false; // Planstratiq: lišće i staklo bez AO
 
 		} );
 
