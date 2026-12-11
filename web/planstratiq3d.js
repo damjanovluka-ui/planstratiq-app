@@ -1386,14 +1386,23 @@ function buildItem(it, g, loader) {
     }
     case 'dishwasher': {
       b(W, H, D - 0.03, 0, H / 2, -0.015, 0xd9d9d6, { roughness: 0.4 });
-      b(W - 0.06, 0.12, D - 0.12, 0, H * 0.3, -0.02, 0x9a9a9a, metal);
-      b(W - 0.06, 0.12, D - 0.12, 0, H * 0.65, -0.02, 0x9a9a9a, metal);
+      for (const [yy, plates] of [[H * 0.28, true], [H * 0.62, false]]) {
+        b(W - 0.06, 0.008, D - 0.12, 0, yy, -0.02, 0x9a9a9a, metal);
+        for (const sx of [-1, 1]) b(0.006, 0.1, D - 0.12, sx * (W / 2 - 0.035), yy + 0.05, -0.02, 0x9a9a9a, metal);
+        let i = 0;
+        for (let x = -W / 2 + 0.07; x < W / 2 - 0.06; x += plates ? 0.035 : 0.08, i++) {
+          if (plates) { const pl = cyl(0.11, 0.11, 0.006, x, yy + 0.115, -0.02, 0xf4f4f2, 24, { roughness: 0.2 }); pl.rotation.z = Math.PI / 2; }
+          else cyl(0.03, 0.026, 0.11, x, yy + 0.06, i % 2 ? 0.06 : -0.08, 0xdfe7ea, 14, { glass: true });
+        }
+      }
       const pv = new THREE.Group();
       pv.position.set(0, 0.06, D / 2 - 0.03);
       tgt.add(pv);
       inGroup(pv, () => {
         b(W - 0.006, H - 0.07, 0.03, 0, (H - 0.07) / 2, 0.015, color, { roughness: 0.3 });
         b(W - 0.02, 0.1, 0.01, 0, H - 0.07 - 0.06, 0.032, darker(color, 0.25));
+        for (let i = 0; i < 4; i++) cyl(0.008, 0.008, 0.006, -W * 0.3 + i * 0.05, H - 0.13, 0.04, 0xdcdcdc, 12).rotation.x = Math.PI / 2;
+        b(0.05, 0.015, 0.003, W * 0.25, H - 0.13, 0.039, 0x7fd6ff, { emissive: 0x7fd6ff, emissiveIntensity: 0.6 });
         b(W * 0.5, 0.02, 0.025, 0, H - 0.07 - 0.15, 0.04, 0x888888, metal);
       });
       part(pv, 'rx', 1.45);
@@ -1458,38 +1467,84 @@ function buildItem(it, g, loader) {
     }
     case 'stove': {
       b(W, H - 0.02, D, 0, (H - 0.02) / 2, 0);
-      b(W, 0.02, D, 0, H - 0.01, 0, 0x111111, { roughness: 0.15 });
+      b(W, 0.02, D, 0, H - 0.01, 0, 0x111111, { roughness: 0.12 });
+      for (const [zx, zz, rr] of [[-W * 0.22, -D * 0.2, 0.09], [W * 0.22, -D * 0.2, 0.075], [-W * 0.22, D * 0.18, 0.075], [W * 0.22, D * 0.18, 0.1]]) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(rr - 0.004, rr, 40), mat(0x6a6a6a, { roughness: 0.4 }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(zx, H + 0.001, zz);
+        tgt.add(ring);
+      }
+      b(W - 0.02, 0.09, 0.012, 0, H - 0.07, D / 2 + 0.004, 0x2a2b2d, { roughness: 0.3 });
+      for (let i = 0; i < 5; i++) {
+        const k = cyl(0.016, 0.018, 0.022, -W * 0.36 + (i * W * 0.72) / 4, H - 0.07, D / 2 + 0.018, 0xc8ccd0, 20, metal);
+        k.rotation.x = Math.PI / 2;
+      }
+      b(W - 0.12, 0.01, D - 0.1, 0, H * 0.35, 0, 0x555555, metal);
+      b(W - 0.14, H * 0.4, 0.01, 0, H * 0.34, -D / 2 + 0.06, 0x2a2a2a, { roughness: 0.6 });
+      b(0.04, 0.03, 0.01, W / 2 - 0.1, H * 0.5, -D / 2 + 0.07, 0xffe6b0, { emissive: 0xffd28a, emissiveIntensity: 0.8 });
       const pv = new THREE.Group();
       pv.position.set(0, H * 0.175, D / 2);
       tgt.add(pv);
       inGroup(pv, () => {
-        b(W - 0.08, H * 0.45, 0.02, 0, H * 0.225, 0.01, 0x1a1a1a, { roughness: 0.1 });
-        b(W * 0.6, 0.02, 0.03, 0, H * 0.42, 0.035, 0xaaaaaa, metal);
+        b(W - 0.04, H * 0.5, 0.025, 0, H * 0.25, 0.012, 0x1a1b1d, { roughness: 0.15, metalness: 0.2 });
+        b(W - 0.2, H * 0.28, 0.01, 0, H * 0.24, 0.026, 0x3a3f44, { roughness: 0.05, opacity: 0.6 });
+        b(W * 0.7, 0.02, 0.02, 0, H * 0.46, 0.05, 0xb9bdc0, metal);
+        for (const sx of [-1, 1]) b(0.02, 0.02, 0.035, sx * W * 0.33, H * 0.46, 0.035, 0xb9bdc0, metal);
       });
       part(pv, 'rx', 1.4);
-      b(W - 0.12, 0.01, D - 0.1, 0, H * 0.35, 0, 0x555555, metal);
+      b(W - 0.02, 0.05, 0.01, 0, 0.04, D / 2 + 0.002, 0x2a2b2d);
       interactive('pećnicu');
       break;
     }
     case 'fridge': {
       cabinet(W, H, D, 1, [H * 0.62], { roughness: 0.3, metalness: 0.3 });
-      for (let k = 0; k < 3; k++) b(W - 0.06, 0.01, D - 0.1, 0, H * (0.68 + k * 0.1), -0.02, 0xdfe7ea, { glass: true });
+      // unutrašnjost: bijela obloga, police, namirnice, svjetlo (vidi se kad se otvori)
+      const iz = -0.02, idp = D - 0.12;
+      b(W - 0.05, H * 0.36, 0.005, 0, H * 0.81, -D / 2 + 0.04, 0xf4f6f7, { emissive: 0xeaf4ff, emissiveIntensity: 0.35 });
+      for (let k = 0; k < 3; k++) b(W - 0.06, 0.008, idp, 0, H * (0.68 + k * 0.1), iz, 0xdfe7ea, { glass: true });
+      const r = rnd(Math.floor(W * 100 + H * 10));
+      const food = [0xd94a3a, 0xf2d24b, 0x4f8a3c, 0xf4f1ea, 0x3a6fb0, 0xe8823a];
+      for (let k = 0; k < 3; k++) {
+        const y = H * (0.68 + k * 0.1) + 0.006;
+        for (let x = -W / 2 + 0.08; x < W / 2 - 0.08; x += 0.07 + r() * 0.05) {
+          if (r() < 0.3) continue;
+          if (r() < 0.45) cyl(0.03, 0.03, 0.06 + r() * 0.15, x, y + 0.04, iz - r() * 0.1, food[Math.floor(r() * food.length)], 14, { roughness: 0.3 });
+          else b(0.05 + r() * 0.06, 0.04 + r() * 0.06, 0.05 + r() * 0.08, x, y + 0.03, iz - r() * 0.12, food[Math.floor(r() * food.length)], { roughness: 0.6 });
+        }
+      }
+      for (let k = 0; k < 3; k++) b(W - 0.08, H * 0.17, idp - 0.04, 0, H * (0.06 + k * 0.19) + H * 0.085, iz, 0xdfe7ea, { glass: true });
+      for (const [y0, y1] of [[H * 0.64, H * 0.8], [H * 0.42, H * 0.58]]) b(0.02, y1 - y0, 0.03, W / 2 - 0.05, (y0 + y1) / 2, D / 2 + 0.035, 0xb9bdc0, metal);
+      b(0.1, 0.012, 0.002, 0, H * 0.97, D / 2 + 0.021, darker(color, 0.35));
       interactive('hladnjak');
       break;
     }
     case 'washer': {
       b(W, H, D, 0, H / 2, 0, color, { roughness: 0.3 });
-      const rr = Math.min(W, H) * 0.3;
+      const rr = Math.min(W, H) * 0.3, cy = H * 0.45;
+      const drum = cyl(rr * 0.95, rr * 0.95, 0.04, 0, cy, D / 2 - 0.015, 0x6f7477, 32, metal);
+      drum.rotation.x = Math.PI / 2;
+      const hole = cyl(rr * 0.8, rr * 0.8, 0.01, 0, cy, D / 2 + 0.006, 0x2a2e31, 32, { roughness: 0.4, metalness: 0.6 });
+      hole.rotation.x = Math.PI / 2;
       const pv = new THREE.Group();
-      pv.position.set(-rr, H * 0.45, D / 2);
+      pv.position.set(-rr, cy, D / 2);
       tgt.add(pv);
       inGroup(pv, () => {
-        const door = cyl(rr, rr, 0.04, rr, 0, 0.02, 0x3a4248, 32, { roughness: 0.1, metalness: 0.4 });
-        door.rotation.x = Math.PI / 2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rr * 0.9, rr * 0.1, 12, 40), mat(0xd0d4d7, { roughness: 0.25, metalness: 0.8 }));
+        ring.position.set(rr, 0, 0.03);
+        tgt.add(ring);
+        const glass = cyl(rr * 0.82, rr * 0.82, 0.02, rr, 0, 0.03, 0x2f3a42, 32, { roughness: 0.05, metalness: 0.2, opacity: 0.55 });
+        glass.rotation.x = Math.PI / 2;
+        b(0.05, 0.1, 0.03, rr * 1.9, 0, 0.04, 0xd0d4d7, metal);
       });
       part(pv, 'ry', -1.5);
       interactive('perilicu');
-      b(W - 0.04, 0.1, 0.01, 0, H - 0.07, D / 2 + 0.005, 0xdddddd);
+      b(W - 0.04, 0.12, 0.01, 0, H - 0.08, D / 2 + 0.005, lighter(color, 0.04), { roughness: 0.3 });
+      b(W * 0.32, 0.09, 0.012, -W / 2 + W * 0.2, H - 0.08, D / 2 + 0.01, darker(color, 0.06), { roughness: 0.35 });
+      b(0.1, 0.035, 0.004, W * 0.05, H - 0.08, D / 2 + 0.012, 0x10161b, { roughness: 0.2 });
+      b(0.05, 0.012, 0.002, W * 0.05, H - 0.08, D / 2 + 0.015, 0x7fd6ff, { emissive: 0x7fd6ff, emissiveIntensity: 0.7 });
+      const kn = cyl(0.03, 0.03, 0.025, W / 2 - 0.09, H - 0.08, D / 2 + 0.02, 0xd0d4d7, 24, metal);
+      kn.rotation.x = Math.PI / 2;
+      b(W - 0.02, 0.04, 0.01, 0, 0.02, D / 2 + 0.002, darker(color, 0.25));
       break;
     }
     case 'tv': {
