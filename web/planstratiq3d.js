@@ -96,6 +96,24 @@ function toLocal(it, x, y) {
   return { x: dx * Math.cos(r) + dz * Math.sin(r), z: -dx * Math.sin(r) + dz * Math.cos(r) };
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let _poolTex = null;
+/// mekani kružni sjaj (svjetlo ulične svjetiljke / izloga na tlu)
+function glowPoolTex() {
+  if (_poolTex) return _poolTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.15)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  _poolTex = new THREE.CanvasTexture(c);
+  _poolTex.colorSpace = THREE.SRGBColorSpace;
+  return _poolTex;
+}
 
 // ------------------------------------------------------------------ teksture
 const texCache = new Map();
@@ -4628,7 +4646,8 @@ class Engine {
     const dummy = new THREE.Object3D();
     const facadeCols = [0xe9e2d4, 0xd9c7a8, 0xc9d3d6, 0xe8d4c6, 0xd6d0c4, 0xb9b3a8, 0xf0ece4, 0xc7b39a];
     const accentCols = [0x8a5a44, 0x5e7a8a, 0x6f7f68, 0xa8704a, 0x3f4347];
-    const tAng = target ? null : null;
+    const litKey = () => { const x = r(); return x < 0.2 ? 'glassLit' : x < 0.29 ? 'glassLit2' : x < 0.36 ? 'glassLit3' : 'glassDark'; };
+    const beacons = [];
     for (const [ba, bo, bw, bd] of blocks) {
       const kind = r() < 0.45 ? 'classic' : r() < 0.8 ? 'modern' : 'tower';
       const floors = kind === 'classic' ? 4 + Math.floor(r() * 2) : kind === 'modern' ? 5 + Math.floor(r() * 3) : 9 + Math.floor(r() * 4);
@@ -4685,19 +4704,20 @@ class Engine {
               place('door', t, 1.15, 0.05, 1.4, 2.3, 0.1);
               place('canopy', t, 2.55, 0.6, 1.9, 0.08, 1.2);
             } else {
-              place('glassLit', t, 1.55, 0.06, step - 0.5, 2.5, 0.05);
+              place('shop', t, 1.55, 0.06, step - 0.5, 2.5, 0.05);
+              place('spill', t, 0.02, 2.2, step + 1.5, 1, 4.2);
               place('frame', t, 1.55, 0.03, step - 0.35, 2.65, 0.08);
               if (r() < 0.5) place('awning', t, 3.15, 0.55, step - 0.3, 0.06, 1.1);
             }
           } else if (r() < 0.6) {
             place('frame', t, 1.8, 0.03, winW + 0.12, winH * 0.8 + 0.12, 0.08);
-            place(r() < 0.35 ? 'glassLit' : 'glassDark', t, 1.8, 0.06, winW, winH * 0.8, 0.04);
+            place(litKey(), t, 1.8, 0.06, winW, winH * 0.8, 0.04);
           }
           // katovi
           for (let f = 1; f < floors; f++) {
             const y = gh + (f - 1) * fh + 1.55;
             place('frame', t, y, 0.03, winW + 0.14, winH + 0.14, 0.08);
-            place(r() < 0.35 ? 'glassLit' : 'glassDark', t, y, 0.06, winW, winH, 0.04);
+            place(litKey(), t, y, 0.06, winW, winH, 0.04);
             place('mullion', t, y, 0.085, 0.06, winH, 0.04);
             place('sill', t, y - winH / 2 - 0.07, 0.1, winW + 0.25, 0.05, 0.22);
             if (kind === 'classic') place('lintel', t, y + winH / 2 + 0.12, 0.05, winW + 0.3, 0.14, 0.08);
@@ -4806,6 +4826,10 @@ class Engine {
         const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 6), mat(0x777777, { metalness: 0.6, roughness: 0.4 }));
         ant.position.set(bw * 0.3, H + 1.5, -bd * 0.3);
         grp.add(ant);
+        if (kind === 'tower') for (const [x, y, z] of [[bw * 0.3, H + 3.05, -bd * 0.3], [bw / 2 - 0.2, H + 0.95, bd / 2 - 0.2], [-bw / 2 + 0.2, H + 0.95, -bd / 2 + 0.2]]) {
+          const v = new THREE.Vector3(x, y, z).applyMatrix4(grp.matrix);
+          beacons.push(v);
+        }
         // modernim zgradama obojeni okviri uz rub
         if (kind !== 'classic') for (const sx of [-1, 1]) box(0.5, H - gh, 0.5, sx * (bw / 2 - 0.2), gh + (H - gh) / 2, bd / 2 - 0.2, mat(acc, { roughness: 0.6 }));
       }
@@ -4820,6 +4844,21 @@ class Engine {
     // instancirani dijelovi
     const glassLit = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffcf8f, emissiveIntensity: 0 });
     this.nightMats.push({ m: glassLit, e: 0.85 });
+    const glassLit2 = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xdfe8ff, emissiveIntensity: 0 });
+    this.nightMats.push({ m: glassLit2, e: 0.6 });
+    const glassLit3 = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffb878, emissiveIntensity: 0 });
+    this.nightMats.push({ m: glassLit3, e: 0.35 });
+    const shop = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.06, metalness: 0.5, emissive: 0xfff0d8, emissiveIntensity: 0 });
+    this.nightMats.push({ m: shop, e: 1.4 });
+    const spill = new THREE.MeshBasicMaterial({ map: glowPoolTex(), color: 0xffe2b8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+    spill.visible = false;
+    this.nightMats.push({ m: spill, e: 0, op: 0.4 });
+    if (beacons.length) {
+      const bm = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 0 });
+      this.nightMats.push({ m: bm, e: 3 });
+      const bg = new THREE.SphereGeometry(0.12, 10, 8);
+      for (const v of beacons) { const o = new THREE.Mesh(bg, bm); o.position.copy(v); G.add(o); }
+    }
     const M = {
       frame: mat(0xf2f0ec, { roughness: 0.5 }),
       mullion: mat(0xf2f0ec, { roughness: 0.5 }),
@@ -4827,6 +4866,10 @@ class Engine {
       lintel: mat(0xefe9de, { roughness: 0.8 }),
       glassDark: new THREE.MeshStandardMaterial({ color: 0x3d5160, roughness: 0.06, metalness: 0.55 }),
       glassLit,
+      glassLit2,
+      glassLit3,
+      shop,
+      spill,
       door: mat(0x3a3f44, { roughness: 0.3, metalness: 0.4 }),
       canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
       awning: mat(0xa83a32, { roughness: 0.9 }),
@@ -4834,10 +4877,12 @@ class Engine {
       balcRail: new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
     };
     const unit = new THREE.BoxGeometry(1, 1, 1);
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (const [k, list] of Object.entries(parts)) {
-      const im = new THREE.InstancedMesh(unit, M[k], list.length);
+      const im = new THREE.InstancedMesh(k === 'spill' ? flat : unit, M[k], list.length);
       list.forEach((m4, i) => im.setMatrixAt(i, m4));
-      im.castShadow = k !== 'balcRail' && k !== 'glassLit' && k !== 'glassDark';
+      im.castShadow = !/^(balcRail|glass|shop|spill)/.test(k);
+      if (k === 'spill') { im.castShadow = im.receiveShadow = false; im.renderOrder = 2; im.userData.noAO = true; }
       im.receiveShadow = true;
       im.frustumCulled = false;
       im.userData.cityPart = k;
@@ -4974,6 +5019,11 @@ class Engine {
     const poleMat = mat(0x3a3d40, { metalness: 0.5, roughness: 0.5 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0xf6f2e8, emissive: 0xffd9a0, emissiveIntensity: 0 });
     this.nightMats.push({ m: headMat, e: 2.2 });
+    // krug svjetla ispod svjetiljke (noću)
+    const poolMat = new THREE.MeshBasicMaterial({ map: glowPoolTex(), color: 0xffd29a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    poolMat.visible = false;
+    this.nightMats.push({ m: poolMat, e: 0, op: 0.55 });
+    const poolGeo = new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2);
     for (let a = Math.floor(a0 / 24) * 24 - 72; a < a1 + 72; a += 24) {
       const c = toW(a, e + 1.6);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 8), poleMat);
@@ -4984,6 +5034,11 @@ class Engine {
       head.position.set(arm.x, 4.95, arm.z);
       head.rotation.y = -ang;
       G.add(head);
+      const pool = new THREE.Mesh(poolGeo, poolMat);
+      pool.position.set(arm.x, 0.03, arm.z);
+      pool.renderOrder = 2;
+      pool.userData.noAO = true;
+      G.add(pool);
     }
 
     if (env === 'none') return;
