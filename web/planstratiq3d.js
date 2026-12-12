@@ -4710,15 +4710,92 @@ class Engine {
       }
       // krov
       if (kind === 'classic' && r() < 0.75) {
-        const rh = Math.min(bw, bd) * 0.32;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), mat(r() < 0.6 ? 0xa5533a : 0x55585c, { tex: 'roof', roughness: 0.9 }));
-        roof.rotation.y = Math.PI / 4;
-        roof.scale.set(bw + 0.8, rh, bd + 0.8);
-        roof.position.y = H + rh / 2;
-        roof.castShadow = true;
-        grp.add(roof);
-        box(bw + 0.5, 0.25, bd + 0.5, 0, H + 0.05, 0, mat(lighter(col, 0.3), { roughness: 0.8 }));
-        for (let k = 0; k < 2; k++) box(0.6, rh * 0.8, 0.6, (r() - 0.5) * bw * 0.5, H + rh * 0.55, (r() - 0.5) * bd * 0.3, mat(0x9a5a44, { tex: 'brick' }));
+        // krov na dvije vode: sljeme uz dužu stranu, zabati u boji fasade, tanke strehe, oluci, krovni prozori i dimnjaci
+        const rg = new THREE.Group();
+        rg.position.y = H;
+        const along = bw >= bd;
+        if (!along) rg.rotation.y = Math.PI / 2;
+        grp.add(rg);
+        const L = along ? bw : bd, S = along ? bd : bw, half = S / 2;
+        const pitch = (30 + r() * 10) * Math.PI / 180, ov = 0.4, eo = 0.3, th = 0.16;
+        const rise = half * Math.tan(pitch);
+        const tile = mat(r() < 0.65 ? 0xa4553c : 0x4f5357, { tex: 'roof', roughness: 0.9 });
+        const fascia = mat(0xf1efea, { roughness: 0.7 });
+        const sl = (half + ov) / Math.cos(pitch);
+        const gut = mat(0x8a8d90, { metalness: 0.6, roughness: 0.4 });
+        const sky = new THREE.MeshStandardMaterial({ color: 0x3a4a58, roughness: 0.08, metalness: 0.5 });
+        for (const side of [-1, 1]) {
+          const sg = new THREE.Group();
+          sg.position.set(0, rise, 0);
+          sg.rotation.x = side * pitch;
+          rg.add(sg);
+          // ploha krova: lokalni z ide niz krov (u smjeru side)
+          const geo = new THREE.BoxGeometry(L + 2 * eo, th, sl);
+          scaleBoxUV(geo, L + 2 * eo, th, sl);
+          const pl = new THREE.Mesh(geo, tile);
+          pl.position.set(0, th / 2, side * sl / 2);
+          pl.castShadow = true;
+          pl.receiveShadow = true;
+          sg.add(pl);
+          // čeona daska strehe i oluk
+          const fb = new THREE.Mesh(new THREE.BoxGeometry(L + 2 * eo, 0.22, 0.04), fascia);
+          fb.position.set(0, 0.02, side * sl);
+          sg.add(fb);
+          const gu = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, L + 2 * eo, 10, 1, true), gut);
+          gu.rotation.z = Math.PI / 2;
+          gu.position.set(0, -0.02, side * (sl + 0.07));
+          sg.add(gu);
+          // krovni prozori
+          const nSky = Math.floor(L / 4.5);
+          for (let k = 0; k < nSky; k++) {
+            if (r() < 0.35) continue;
+            const x = -L / 2 + (k + 0.5) * (L / nSky);
+            const f = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.06, 1.15), mat(0x5a5e62, { metalness: 0.4, roughness: 0.5 }));
+            f.position.set(x, th + 0.02, side * sl * 0.45);
+            sg.add(f);
+            const g = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 1.0), sky);
+            g.position.set(x, th + 0.055, side * sl * 0.45);
+            sg.add(g);
+          }
+        }
+        // sljeme
+        const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, L + 2 * eo, 8), tile);
+        ridge.rotation.z = Math.PI / 2;
+        ridge.position.y = rise + th * 0.9;
+        rg.add(ridge);
+        // zabati (trokuti zida) i vijenac pod strehom
+        const shp = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, rise)]);
+        const gGeo = new THREE.ExtrudeGeometry(shp, { depth: 0.2, bevelEnabled: false });
+        for (const sx of [-1, 1]) {
+          const gm = new THREE.Mesh(gGeo, wallM);
+          gm.rotation.y = Math.PI / 2;
+          gm.position.set(sx * (L / 2) - 0.1, 0, 0);
+          gm.castShadow = true;
+          rg.add(gm);
+          // okrugli prozorčić tavana na zabatu
+          const ow = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 18), sky);
+          ow.rotation.z = Math.PI / 2;
+          ow.position.set(sx * (L / 2 + 0.11), rise * 0.42, 0);
+          rg.add(ow);
+          const orr = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.05, 6, 20), fascia);
+          orr.rotation.y = Math.PI / 2;
+          orr.position.set(sx * (L / 2 + 0.13), rise * 0.42, 0);
+          rg.add(orr);
+        }
+        box(bw + 0.24, 0.3, bd + 0.24, 0, H - 0.15, 0, mat(lighter(col, 0.3), { roughness: 0.8 }));
+        // dimnjaci kroz krovnu plohu
+        const chim = mat(0x9a5a44, { tex: 'brick' });
+        for (let k = 0; k < 2; k++) {
+          const cx = (r() - 0.5) * L * 0.6, cz = (r() < 0.5 ? -1 : 1) * half * (0.25 + r() * 0.3);
+          const top = rise * (1 - Math.abs(cz) / half) + 1.1;
+          const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, top, 0.6), chim);
+          ch.position.set(cx, top / 2, cz);
+          ch.castShadow = true;
+          rg.add(ch);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.75), mat(0x6e6e6c));
+          cap.position.set(cx, top + 0.04, cz);
+          rg.add(cap);
+        }
       } else {
         // ravni krov: atika, strojarnica dizala, klima-jedinice, antena
         const par = mat(kind === 'modern' ? acc : lighter(col, 0.1), { roughness: 0.8 });
