@@ -4896,11 +4896,133 @@ class Engine {
     }
   }
 
+  /// Promet: auti voze u oba smjera (drže razmak, uspore iza sporijeg), pješaci hodaju pločnicima.
+  _buildTraffic(G, toW, ang, a0, a1, e, env, r) {
+    const city = env === 'city';
+    const span = [a0 - 130, a1 + 130];
+    const carCols = [0xb8bcc0, 0x1d1f22, 0xf2f2f0, 0x7a1f22, 0x2b4a72, 0x5c6366, 0x3c5a3a, 0xd8c8a0];
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d8, emissiveIntensity: 0 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x600000, emissive: 0xff1a10, emissiveIntensity: 0 });
+    this.nightMats.push({ m: headMat, e: 4 }, { m: tailMat, e: 2.5 });
+    const beamMat = new THREE.MeshBasicMaterial({ map: glowPoolTex(), color: 0xfff0d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    beamMat.visible = false;
+    this.nightMats.push({ m: beamMat, e: 0, op: 0.45 });
+    const beamGeo = new THREE.PlaneGeometry(3.4, 9).rotateX(-Math.PI / 2);
+    const lampGeo = new THREE.SphereGeometry(0.09, 10, 8);
+    const cars = [];
+    const lanes = [{ o: e + 4.85, dir: 1 }, { o: e + 7.4, dir: -1 }];
+    const per = city ? 4 : 2;
+    for (const ln of lanes) for (let i = 0; i < per; i++) {
+      const g = new THREE.Group();
+      const L = 4.2 + r() * 0.5;
+      buildItem({ shape: 'car', w: 1.8, d: L, h: 1.45, color: carCols[Math.floor(r() * carCols.length)], x: 0, y: 0 }, g, null);
+      for (const sx of [-0.62, 0.62]) {
+        const h = new THREE.Mesh(lampGeo, headMat);
+        h.position.set(sx, 0.66, L / 2 + 0.01);
+        h.scale.set(1.3, 0.8, 0.5);
+        g.add(h);
+        const t = new THREE.Mesh(lampGeo, tailMat);
+        t.position.set(sx, 0.74, -L / 2 - 0.01);
+        t.scale.set(1.2, 0.7, 0.4);
+        g.add(t);
+      }
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(0, 0.04, L / 2 + 4.6);
+      beam.renderOrder = 2;
+      beam.userData.noAO = true;
+      g.add(beam);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      beam.castShadow = false;
+      G.add(g);
+      const a = span[0] + ((i + r() * 0.5) / per) * (span[1] - span[0]);
+      cars.push({ g, a, o: ln.o, dir: ln.dir, v: 9, vmax: 8 + r() * 5, len: L });
+    }
+    // pješaci: jednostavne figure s njihanjem ruku i nogu
+    const peds = [];
+    const skin = [0xe0b89a, 0xc89474, 0x8d5a3c, 0xf0cdb0];
+    const cloth = [0x2d3e5a, 0x6a2e2e, 0x3d5a3a, 0x444444, 0xc9a76a, 0x7a6a9a, 0xd0d0d0, 0x1f2a36];
+    const nP = city ? 14 : 4;
+    for (let i = 0; i < nP; i++) {
+      const g = new THREE.Group();
+      const s = 0.92 + r() * 0.16;
+      const top = mat(cloth[Math.floor(r() * cloth.length)], { roughness: 0.9 });
+      const pants = mat(cloth[Math.floor(r() * cloth.length)], { roughness: 0.9 });
+      const sk = mat(skin[Math.floor(r() * skin.length)], { roughness: 0.8 });
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 4, 10), top);
+      torso.position.y = 1.2;
+      torso.scale.z = 0.7;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), sk);
+      head.position.y = 1.6;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat([0x2a1d14, 0x5a3a20, 0xb08a50, 0x111111][Math.floor(r() * 4)], { roughness: 0.9 }));
+      hair.position.y = 1.615;
+      g.add(torso, head, hair);
+      const limb = (w, h, m, x, y) => {
+        const piv = new THREE.Group();
+        piv.position.set(x, y, 0);
+        const l = new THREE.Mesh(new THREE.CapsuleGeometry(w, h, 3, 8), m);
+        l.position.y = -h / 2 - w;
+        piv.add(l);
+        g.add(piv);
+        return piv;
+      };
+      const legs = [limb(0.07, 0.72, pants, -0.09, 0.9), limb(0.07, 0.72, pants, 0.09, 0.9)];
+      const arms = [limb(0.05, 0.5, top, -0.23, 1.42), limb(0.05, 0.5, top, 0.23, 1.42)];
+      g.scale.setScalar(s);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      G.add(g);
+      const side = r() < 0.5;
+      const o = side ? e + 0.9 + r() * 0.5 : e + 9.9 + r() * 0.5;
+      peds.push({ g, legs, arms, a: span[0] + 40 + r() * (span[1] - span[0] - 80), o, dir: r() < 0.5 ? 1 : -1, v: 1.1 + r() * 0.5, ph: r() * 6 });
+    }
+    this.traffic = { cars, peds, toW, ang, span };
+    this._trafficStep(0);
+  }
+
+  _trafficStep(dt) {
+    const T = this.traffic;
+    if (!T) return;
+    const { toW, ang, span } = T;
+    const len = span[1] - span[0];
+    for (const c of T.cars) {
+      // razmak do auta ispred u istoj traci
+      let gap = Infinity;
+      for (const d of T.cars) {
+        if (d === c || d.o !== c.o) continue;
+        let da = (d.a - c.a) * c.dir;
+        if (da < 0) da += len;
+        gap = Math.min(gap, da - (c.len + d.len) / 2);
+      }
+      const want = gap < 4 ? 0 : gap < 14 ? c.vmax * (gap - 4) / 10 : c.vmax;
+      c.v += clamp(want - c.v, -8 * dt, 3 * dt);
+      c.a += c.dir * c.v * dt;
+      if (c.a > span[1]) c.a -= len;
+      if (c.a < span[0]) c.a += len;
+      const p = toW(c.a, c.o);
+      c.g.position.set(p.x, 0.02, p.z);
+      c.g.rotation.y = -ang + c.dir * Math.PI / 2;
+    }
+    for (const q of T.peds) {
+      q.a += q.dir * q.v * dt;
+      if (q.a > span[1] - 30) q.dir = -1;
+      if (q.a < span[0] + 30) q.dir = 1;
+      q.ph += dt * q.v * 4.2;
+      const sw = Math.sin(q.ph) * 0.45;
+      q.legs[0].rotation.x = sw;
+      q.legs[1].rotation.x = -sw;
+      q.arms[0].rotation.x = -sw * 0.8;
+      q.arms[1].rotation.x = sw * 0.8;
+      const p = toW(q.a, q.o);
+      q.g.position.set(p.x, 0.14 + Math.abs(Math.cos(q.ph)) * 0.025, p.z);
+      q.g.rotation.y = -ang + q.dir * Math.PI / 2;
+    }
+  }
+
   _buildSite(site, seedKey, groundItems) {
     this.siteGroup = null;
     this.padGroup = null;
     if (!site || !site.slope) this._terrain(site || {}, null);
     this.nightMats = [];
+    this.traffic = null;
     if (!site || !site.rect) {
       this.ground.material = mat(0xa9bb92, { tex: 'grass', roughness: 1 });
       return;
@@ -5042,6 +5164,7 @@ class Engine {
     }
 
     if (env === 'none') return;
+    this._buildTraffic(G, toW, ang, a0, a1, e, env, r);
     // drveće (instancirano)
     const trees = [];
     const free = (a, o) => !(a > a0 - 1 && a < a1 + 1 && o > oB - 1 && o < e + 12);
@@ -5104,8 +5227,7 @@ class Engine {
       const nearCross = (a) => cross.some((x) => Math.abs(a - x) < 7);
       for (let a = a0 - 70; a < a1 + 70; a += 5.6 + r() * 3) {
         if (nearCross(a)) continue;
-        if (r() < 0.55) car(a, e + 3.2, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
-        if (r() < 0.6) car(a + 2, e + 8.1, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+        if (r() < 0.55) car(a, e + 3.1, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
       }
       for (let o = oB + 1.8; o < e - 2.5; o += 2.6) if (r() < 0.45) car(a1 + 7.6, o, Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI));
       // pješački prijelazi (zebra) i semafori
@@ -7023,6 +7145,7 @@ class Engine {
     requestAnimationFrame(this._loop);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this._animateInters(dt);
+    if (this.traffic) this._trafficStep(dt);
     this._updateMeasureLabel();
     if (this.mode === 'third') {
       this._thirdUpdate(dt);
