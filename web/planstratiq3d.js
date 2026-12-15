@@ -5688,6 +5688,129 @@ class Engine {
     if (h.a1 - gapA1 > 1) this._fence(G, toW(gapA1, fo), toW(h.a1 - 0.5, fo), 'picket', 1.1);
   }
 
+  /// Uređeno dvorište kuće u susjedstvu: travnjak, popločeni prilaz i staza do vrata, garaža ili nadstrešnica za auto,
+  /// ponekad krilo kuće (L-tlocrt), terasa iza kuće s pergolom i garniturom, bazen, grmlje uz pročelje i spremište.
+  _suburbYard(G, grp, h, w, d, H, am, oc, streetZ, toW, r, roofC, walls, doorX, setback, trees, free) {
+    const lotW = h.a1 - h.a0;
+    const lotD = Math.min(Math.abs(h.o1 - h.o0), 30);
+    const back = -streetZ;
+    grp.updateMatrix();
+    const inv = grp.matrix.clone().invert();
+    const loc = (a, o) => { const p = toW(a, o); return new THREE.Vector3(p.x, 0, p.z).applyMatrix4(inv); };
+    const xSign = Math.sign(loc(am + 1, oc).x) || 1;
+    const box = (bw, bh, bd, x, y, z, m, cast = true, parent = grp) => {
+      const geo = new THREE.BoxGeometry(bw, bh, bd);
+      scaleBoxUV(geo, bw, bh, bd);
+      const o = new THREE.Mesh(geo, m);
+      o.position.set(x, y, z);
+      o.castShadow = cast;
+      o.receiveShadow = true;
+      parent.add(o);
+      return o;
+    };
+    // travnjak parcele
+    const zF = streetZ * (setback + d / 2), zB = back * (lotD - setback - d / 2);
+    const lotCx = xSign * ((h.a0 + h.a1) / 2 - am);
+    box(lotW - 0.6, 0.02, lotD - 0.4, lotCx, -0.004, (zF + zB) / 2, detailGround(mat(0x7fa64e, { tex: 'lawn', roughness: 1 }), 0.5), false);
+    const paveM = mat([0xbdb8ae, 0xa9a49a, 0xc4b8a4][Math.floor(r() * 3)], { tex: 'paving', roughness: 0.9 });
+    // staza od ulice do ulaznih vrata
+    box(1.3, 0.03, Math.abs(zF - streetZ * d / 2) - 0.9, doorX, 0.012, (zF + streetZ * (d / 2 + 0.9)) / 2, paveM, false);
+    // strana s više mjesta za garažu / prilaz
+    const roomP = xSign > 0 ? h.a1 - am - w / 2 : am - h.a0 - w / 2;
+    const roomN = xSign > 0 ? am - h.a0 - w / 2 : h.a1 - am - w / 2;
+    const gs = roomP >= roomN ? 1 : -1;
+    const room = Math.max(roomP, roomN);
+    const gx = gs * (w / 2 + 1.8);
+    const gD = 6.2, gW = 3.4;
+    const gz = streetZ * (d / 2 - gD / 2 - 0.3);
+    if (room > 2.6) {
+      // prilaz do garaže
+      box(3.2, 0.03, Math.abs(zF - (gz + streetZ * gD / 2)) + 0.2, gx, 0.014, (zF + gz + streetZ * gD / 2) / 2, paveM, false);
+      const t = r();
+      if (t < 0.55 && room > 3.7) {
+        // garaža s ravnim krovom i sekcijskim vratima
+        const gM = mat(walls, { tex: 'plaster', roughness: 0.95 });
+        box(gW, 2.7, gD, gx, 1.35, gz, gM);
+        box(gW + 0.3, 0.22, gD + 0.3, gx, 2.8, gz, mat(darker(walls, 0.25), { roughness: 0.8 }));
+        const dz = gz + streetZ * (gD / 2 + 0.02);
+        box(2.6, 2.15, 0.05, gx, 1.08, dz, mat([0xf2f2f0, 0x3f4347, 0x8a8d90][Math.floor(r() * 3)], { roughness: 0.5, metalness: 0.2 }), false);
+        for (let k = 1; k < 5; k++) box(2.6, 0.02, 0.06, gx, k * 0.43, dz + streetZ * 0.01, mat(0x9a9a98, { roughness: 0.6 }), false);
+      } else if (t < 0.85) {
+        // nadstrešnica za auto: stupovi i ravni krov
+        const post = mat(0x4a4f54, { metalness: 0.5, roughness: 0.5 });
+        for (const px of [-1, 1]) for (const pz of [-1, 1]) box(0.12, 2.4, 0.12, gx + px * (gW / 2 - 0.15), 1.2, gz + pz * (gD / 2 - 0.2), post);
+        box(gW + 0.4, 0.14, gD + 0.4, gx, 2.47, gz, mat(r() < 0.5 ? 0x6b4a33 : 0x4a4f54, { tex: 'slats', roughness: 0.7 }));
+      }
+    }
+    // krilo kuće (L-tlocrt) iza, na strani suprotnoj od garaže
+    if (r() < 0.45) {
+      const kW = Math.min(w * 0.45, 5), kD = 4 + r() * 2, kH = 2.9;
+      const kx = -gs * (w / 2 - kW / 2), kz = back * (d / 2 + kD / 2 - 0.05);
+      box(kW, kH, kD, kx, kH / 2, kz, mat(walls, { tex: 'plaster', roughness: 0.95 }));
+      const kp = 0.6, kRise = (kW / 2 + 0.4) * kp;
+      const shp = new THREE.Shape([new THREE.Vector2(-kW / 2 - 0.4, 0), new THREE.Vector2(kW / 2 + 0.4, 0), new THREE.Vector2(0, kRise)]);
+      const kr = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: kD + 0.4, bevelEnabled: false }), mat(roofC, { tex: 'roof', roughness: 0.85 }));
+      kr.position.set(kx, kH - 0.4 * kp, kz - (kD + 0.4) / 2);
+      kr.castShadow = true;
+      grp.add(kr);
+      const win = new THREE.MeshStandardMaterial({ color: 0x33404b, roughness: 0.15, metalness: 0.2 });
+      box(1.2, 1.4, 0.06, kx, 1.55, kz + back * (kD / 2 + 0.02), win, false);
+      for (const sx of [-1, 1]) box(0.06, 1.4, 1.0, kx + sx * (kW / 2 + 0.02), 1.55, kz, win, false);
+    }
+    // terasa iza kuće s pergolom i vrtnom garniturom
+    const tW = Math.min(w * 0.6, 6), tD = 3.6;
+    const tx = gs * (w / 2 - tW / 2 - 0.3), tz = back * (d / 2 + tD / 2);
+    if (r() < 0.75) {
+      const deck = r() < 0.5;
+      box(tW, 0.14, tD, tx, 0.07, tz, deck ? mat(0x8a6646, { tex: 'slats', roughness: 0.8 }) : paveM);
+      if (r() < 0.6) {
+        const pm = mat(r() < 0.5 ? 0x6b4a33 : 0x3f4347, { roughness: 0.7 });
+        for (const px of [-1, 1]) box(0.14, 2.5, 0.14, tx + px * (tW / 2 - 0.15), 1.25, tz + back * (tD / 2 - 0.15), pm);
+        for (const px of [-1, 1]) box(0.1, 0.18, tD + 0.3, tx + px * (tW / 2 - 0.15), 2.55, tz, pm);
+        for (let k = 0; k <= Math.floor(tW / 0.5); k++) box(0.05, 0.12, tD + 0.4, tx - tW / 2 + 0.1 + k * 0.5, 2.68, tz, pm, false);
+      }
+      // stol i stolice
+      const fm = mat([0xf2f2f0, 0x3f4347, 0x8a6646][Math.floor(r() * 3)], { roughness: 0.6 });
+      box(1.4, 0.05, 0.85, tx, 0.88, tz, fm);
+      for (const px of [-0.55, 0.55]) for (const pz of [-0.32, 0.32]) box(0.05, 0.74, 0.05, tx + px, 0.51, tz + pz, fm, false);
+      for (const pz of [-0.75, 0.75]) for (const px of [-0.35, 0.35]) {
+        box(0.45, 0.04, 0.45, tx + px, 0.6, tz + pz, fm);
+        box(0.45, 0.45, 0.04, tx + px, 0.84, tz + pz * 1.28, fm);
+      }
+    }
+    // bazen u stražnjem dvorištu
+    const yardBack = lotD - setback - d - tD;
+    if (yardBack > 10 && r() < 0.3) {
+      const pz = back * (d / 2 + tD + 1.5 + 2), px = lotCx * 0.3;
+      box(7.4, 0.12, 4.0, px, 0.06, pz, mat(0xeeeae2, { tex: 'stone', roughness: 0.8 }), false);
+      box(6.6, 0.04, 3.2, px, 0.11, pz, new THREE.MeshStandardMaterial({ color: 0x3aa6c8, roughness: 0.04, metalness: 0.1, emissive: 0x0a4a66, emissiveIntensity: 0.25 }), false);
+    } else if (yardBack > 8 && r() < 0.5) {
+      // vrtno spremište u kutu
+      const sx = lotCx + (lotW / 2 - 2) * (r() < 0.5 ? -1 : 1), sz = zB - back * 2;
+      box(2.2, 2.1, 1.8, sx, 1.05, sz, mat([0x7a5a3e, 0x5e7a55, 0x8a8d90][Math.floor(r() * 3)], { tex: 'slats', roughness: 0.8 }));
+      box(2.5, 0.08, 2.1, sx, 2.15, sz, mat(0x3f4347, { roughness: 0.7 }));
+    }
+    // grmlje i cvjetna gredica uz pročelje
+    const bushM = mat(0x4f7a34, { tex: 'carpet', roughness: 1 });
+    const soil = mat(0x5e4a38, { tex: 'concrete', roughness: 1 });
+    const bedZ = streetZ * (d / 2 + 0.6);
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? -w / 2 + 0.2 : doorX + 1.0, x1 = side < 0 ? doorX - 1.0 : w / 2 - 0.2;
+      if (x1 - x0 < 1.2) continue;
+      if (gs * side > 0 && room > 2.6) continue;
+      box(x1 - x0, 0.06, 0.9, (x0 + x1) / 2, 0.03, bedZ, soil, false);
+      for (let x = x0 + 0.4; x < x1 - 0.2; x += 0.75 + r() * 0.3) {
+        const s = 0.28 + r() * 0.16;
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), bushM);
+        b.scale.set(s * 1.2, s, s * 1.2);
+        b.position.set(x, s * 0.8, bedZ);
+        b.castShadow = true;
+        grp.add(b);
+      }
+    }
+    return { drive: room > 2.6 ? am + xSign * gx : null, path: am + xSign * doorX };
+  }
+
   // jednostavna susjedna kuća na svojoj parceli
   _neighbor(G, h, toW, ang, r, env, trees, free) {
     const lotW = h.a1 - h.a0;
@@ -5720,7 +5843,10 @@ class Engine {
     const frameM = mat([0xf4f4f2, 0xf4f4f2, 0x3f4347, 0x7a5236][Math.floor(r() * 4)], { roughness: 0.5 });
     const shutters = r() < 0.45 ? mat([0x5e7a55, 0x6b4a33, 0x8a9a9c, 0x3f4347][Math.floor(r() * 4)], { tex: 'slats', roughness: 0.8 }) : null;
     const sillM = mat(0xd8d4cc, { roughness: 0.7 });
-    const streetZ = h.across ? -1 : 1;
+    // lice kuće prema ulici: odredi se iz stvarnog položaja ulice u lokalnim koordinatama kuće
+    grp.updateMatrix();
+    const fw = toW(am, h.front);
+    const streetZ = Math.sign(new THREE.Vector3(fw.x, 0, fw.z).applyMatrix4(grp.matrix.clone().invert()).z) || 1;
     const nWin = Math.max(2, Math.floor(w / 2.6));
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; grp.add(o); return o; };
     const gFrame = new THREE.BoxGeometry(1.22, 1.42, 0.07), gGlass = new THREE.BoxGeometry(1.06, 1.26, 0.04), gMul = new THREE.BoxGeometry(0.05, 1.26, 0.05);
@@ -5790,15 +5916,26 @@ class Engine {
     // vrt: drvo ili dva
 
     for (let k = 0; k < (env === 'countryside' ? 0 : 2); k++) {
-      const ta = h.a0 + 2 + r() * (lotW - 4);
-      const to = h.across ? h.front + setback + d + 3 + r() * 6 : h.front - setback - d - 3 - r() * 6;
+      const ta = env === 'suburb' ? (k ? h.a1 - 2 - r() * 2 : h.a0 + 2 + r() * 2) : h.a0 + 2 + r() * (lotW - 4);
+      const dep = Math.min(Math.abs(h.o1 - h.o0), 30);
+      const to = env === 'suburb' ? (h.across ? h.front + dep - 2.5 : h.front - dep + 2.5) : h.across ? h.front + setback + d + 3 + r() * 6 : h.front - setback - d - 3 - r() * 6;
       if (free(ta, to)) trees.push([ta, to, 0.8 + r() * 0.6, r()]);
     }
+    const yard = env === 'suburb' ? this._suburbYard(G, grp, h, w, d, H, am, oc, streetZ, toW, r, roofC, walls, xAt(doorI), setback, trees, free) : null;
     if (env === 'countryside') this._farmstead(G, grp, h, w, d, am, oc, streetZ, toW, r, trees, free);
     // živica uz ulicu
-    if (env === 'suburb' && r() < 0.7) {
-      const p = toW(h.a0 + 0.5, h.front + (h.across ? 0.5 : -0.5)), q = toW(h.a1 - 4.5, h.front + (h.across ? 0.5 : -0.5));
-      this._fence(G, p, q, r() < 0.5 ? 'hedge' : 'wood', 1.1);
+    if (env === 'suburb' && r() < 0.8) {
+      // ograda ili živica uz ulicu s otvorima za prilaz i stazu
+      const fo = h.front + (h.across ? 0.5 : -0.5);
+      const gaps = [[yard.path - 0.8, yard.path + 0.8]];
+      if (yard.drive != null) gaps.push([yard.drive - 1.9, yard.drive + 1.9]);
+      gaps.sort((x, y) => x[0] - y[0]);
+      const type = ['hedge', 'wood', 'metal', 'hedge'][Math.floor(r() * 4)];
+      let a = h.a0 + 0.5;
+      for (const [g0, g1] of [...gaps, [h.a1 - 0.5, h.a1 + 1]]) {
+        if (g0 - a > 0.8) this._fence(G, toW(a, fo), toW(Math.min(g0, h.a1 - 0.5), fo), type, type === 'hedge' ? 1.1 : 1.0);
+        a = Math.max(a, g1);
+      }
     }
   }
 
