@@ -4564,6 +4564,7 @@ class Engine {
       if (['deck', 'pergola', 'carport'].includes(it.shape)) hasTerrace = true;
       if (['rug', 'rug_round'].includes(it.shape)) continue;
       const c = toA(it.x, it.y);
+      if (c.a > ha0 && c.a < ha1 && c.o > hBack && c.o < hFront) continue; // namještaj u kući
       circles.push([c.a, c.o, Math.hypot(it.w || 0.5, it.d || 0.5) / 2 + 0.3]);
     }
     const hitsItem = (a, o) => circles.some(([ca, co, cr]) => (a - ca) ** 2 + (o - co) ** 2 < cr * cr);
