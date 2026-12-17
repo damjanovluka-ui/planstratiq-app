@@ -681,6 +681,8 @@ class Site {
     this.slope = 0,
     this.slopeDir = 'street',
     this.neighbors = true,
+    this.flowerbeds = true,
+    this.terrace = true,
   });
 
   /// Širina (istok–zapad) i dubina (sjever–jug) parcele u m; 0 = automatski oko kuće.
@@ -709,6 +711,12 @@ class Site {
   /// Susjedne kuće/zgrade oko parcele (može se isključiti, okolina ostaje).
   bool neighbors;
 
+  /// Gredice s grmljem i cvijećem uz pročelje kuće (okućnica se uredi sama).
+  bool flowerbeds;
+
+  /// Popločena terasa iza kuće (ako na parceli već nema terase iz kataloga).
+  bool terrace;
+
   Map<String, dynamic> toJson() => {
         'width': width,
         'depth': depth,
@@ -722,6 +730,8 @@ class Site {
         if (slope > 0) 'slope': slope,
         if (slope > 0) 'slopeDir': slopeDir,
         if (!neighbors) 'neighbors': false,
+        if (!flowerbeds) 'flowerbeds': false,
+        if (!terrace) 'terrace': false,
       };
 
   factory Site.fromJson(Map<String, dynamic> j) {
@@ -739,6 +749,8 @@ class Site {
       slope: d('slope', 0),
       slopeDir: (j['slopeDir'] as String?) ?? 'street',
       neighbors: j['neighbors'] != false,
+      flowerbeds: j['flowerbeds'] != false,
+      terrace: j['terrace'] != false,
     );
   }
 }

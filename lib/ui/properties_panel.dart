@@ -708,6 +708,21 @@ class PropertiesPanel extends StatelessWidget {
         onChanged: (v) => c.updateSite((s) => s.driveway = v),
         title: Text('Prilaz i staza do ulaznih vrata', style: AppText.ui(size: 13)),
       ),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: st.flowerbeds,
+        onChanged: (v) => c.updateSite((s) => s.flowerbeds = v),
+        title: Text('Gredice s grmljem i cvijećem uz kuću', style: AppText.ui(size: 13)),
+      ),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: st.terrace,
+        onChanged: (v) => c.updateSite((s) => s.terrace = v),
+        title: Text('Terasa iza kuće', style: AppText.ui(size: 13)),
+        subtitle: Text('Ne dodaje se ako je terasa već postavljena iz kataloga ili je teren nagnut.', style: AppText.ui(size: 11.5, color: Pal.muted)),
+      ),
       if (r != null) ...[
         slider('Širina', '${fmtM(r.width, 1)} m', r.width, 8, 80, (x) => st.width = x.roundToDouble()),
         slider('Dubina', '${fmtM(r.height, 1)} m', r.height, 8, 100, (x) => st.depth = x.roundToDouble()),

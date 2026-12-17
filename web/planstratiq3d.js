@@ -4551,6 +4551,116 @@ class Engine {
   // Sve je u koordinatama „uz ulicu” (a) i „prema ulici” (o): rub parcele prema ulici je na o = e.
   /// Travnjak u dvorištu: kratke vlati po cijelom travnjaku (ne ispod kuće, staza i predmeta)
   /// i cvjetna gredica od trajnica uz stražnju i bočne ograde.
+  /// Okućnica vlastite kuće: gredice uz pročelje i bokove (malč, grmlje, cvijeće, tuje na kutovima) i terasa iza kuće.
+  /// Gredice zaobilaze vrata, prilaz, stazu i objekte postavljene na parcelu. Vraća popločene/zauzete pravokutnike.
+  _houseGarden(G, toW, toA, hc, door, slab, paved, items, site, r) {
+    const out = [];
+    const ha0 = Math.min(...hc.map((c) => c.a)), ha1 = Math.max(...hc.map((c) => c.a));
+    const hBack = Math.min(...hc.map((c) => c.o)), hFront = Math.max(...hc.map((c) => c.o));
+    const circles = [];
+    let hasTerrace = false;
+    for (const it of items || []) {
+      if (!it || it.x == null) continue;
+      if (['deck', 'pergola', 'carport'].includes(it.shape)) hasTerrace = true;
+      if (['rug', 'rug_round'].includes(it.shape)) continue;
+      const c = toA(it.x, it.y);
+      circles.push([c.a, c.o, Math.hypot(it.w || 0.5, it.d || 0.5) / 2 + 0.3]);
+    }
+    const hitsItem = (a, o) => circles.some(([ca, co, cr]) => (a - ca) ** 2 + (o - co) ** 2 < cr * cr);
+    const hitsPaved = (a, o, m) => paved.some(([A0, A1, O0, O1]) => a > A0 - m && a < A1 + m && o > O0 - m && o < O1 + m);
+    if (site.flowerbeds !== false) {
+      const mulch = mat(0x4e3a2a, { tex: 'concrete', roughness: 1 });
+      const edge = mat(0xb9b2a4, { tex: 'stone', roughness: 0.9 });
+      const shrubs = [], flowers = [], thujas = [];
+      // gredica: niz uzoraka uzduž stranice, prekida se kod vrata, staza i objekata
+      const bed = (along, fixed, from, to, side) => {
+        const D = 0.9, step = 0.25;
+        let run = null;
+        const flush = () => {
+          if (!run || run[1] - run[0] < 1.2) { run = null; return; }
+          const [s0, s1] = run;
+          const [A0, A1, O0, O1] = along === 'a' ? [s0, s1, side > 0 ? fixed : fixed - D, side > 0 ? fixed + D : fixed] : [side > 0 ? fixed : fixed - D, side > 0 ? fixed + D : fixed, s0, s1];
+          slab(A0, A1, O0, O1, -0.01, 0.06, mulch);
+          // rubnik od kamena s vanjske strane
+          if (along === 'a') slab(A0, A1, side > 0 ? O1 - 0.06 : O0, side > 0 ? O1 : O0 + 0.06, -0.01, 0.1, edge);
+          else slab(side > 0 ? A1 - 0.06 : A0, side > 0 ? A1 : A0 + 0.06, O0, O1, -0.01, 0.1, edge);
+          out.push([A0, A1, O0, O1]);
+          for (let t = s0 + 0.45; t < s1 - 0.3; t += 0.7 + r() * 0.25) {
+            const mid = fixed + side * (D * 0.45 + (r() - 0.5) * 0.15);
+            const [a, o] = along === 'a' ? [t, mid] : [mid, t];
+            if (r() < 0.55) shrubs.push([a, o, 0.22 + r() * 0.14]);
+            else for (let k = 0; k < 5; k++) flowers.push([a + (r() - 0.5) * 0.5, o + (r() - 0.5) * 0.4, Math.floor(r() * 5)]);
+          }
+          if (s1 - s0 > 3) {
+            const [a, o] = along === 'a' ? [s0 + 0.35, fixed + side * D * 0.5] : [fixed + side * D * 0.5, s0 + 0.35];
+            thujas.push([a, o]);
+          }
+          run = null;
+        };
+        for (let t = from; t <= to; t += step) {
+          const mid = fixed + side * 0.45;
+          const [a, o] = along === 'a' ? [t, mid] : [mid, t];
+          const nearDoor = door && Math.abs(door.o - hFront) < 0.6 && along === 'a' && side > 0 && Math.abs(t - door.a) < 1.1;
+          const blocked = nearDoor || hitsPaved(a, o, 0.5) || hitsItem(a, o);
+          if (blocked) flush();
+          else if (!run) run = [t, t];
+          else run[1] = t;
+        }
+        flush();
+      };
+      bed('a', hFront, ha0, ha1, 1);
+      bed('o', ha0, hBack + (hFront - hBack) * 0.45, hFront, -1);
+      bed('o', ha1, hBack + (hFront - hBack) * 0.45, hFront, 1);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+      if (shrubs.length) {
+        const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(0xffffff, { tex: 'carpet', roughness: 1 }), shrubs.length);
+        shrubs.forEach(([a, o, s], i) => {
+          const w = toW(a, o);
+          q.setFromEuler(new THREE.Euler(0, r() * 6, 0));
+          m4.compose(p.set(w.x, s * 0.75, w.z), q, sc.set(s * 1.25, s, s * 1.25));
+          im.setMatrixAt(i, m4);
+          im.setColorAt(i, col.setHSL(0.24 + r() * 0.1, 0.4 + r() * 0.2, 0.22 + r() * 0.1));
+        });
+        im.castShadow = im.receiveShadow = true;
+        G.add(im);
+      }
+      if (flowers.length) {
+        const pal = [0xe8d04a, 0xd8485a, 0xf2f2f2, 0xa86ad0, 0xf09040];
+        const stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4), mat(0x4f7a34), flowers.length);
+        const bloom = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat(0xffffff, { roughness: 0.8 }), flowers.length);
+        flowers.forEach(([a, o, c], i) => {
+          const w = toW(a, o), h = 0.25 + r() * 0.2;
+          m4.compose(p.set(w.x, h / 2, w.z), q.identity(), sc.set(1, h, 1));
+          stem.setMatrixAt(i, m4);
+          m4.compose(p.set(w.x, h, w.z), q, sc.set(0.05, 0.035, 0.05));
+          bloom.setMatrixAt(i, m4);
+          bloom.setColorAt(i, col.set(pal[c]));
+        });
+        G.add(stem, bloom);
+      }
+      for (const [a, o] of thujas) {
+        const w = toW(a, o);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 10), mat(0x2f5a2e, { tex: 'carpet', roughness: 1 }));
+        t.position.set(w.x, 0.8, w.z);
+        t.castShadow = true;
+        G.add(t);
+      }
+    }
+    // terasa iza kuće (popločena), samo na ravnom terenu i ako nema terase iz kataloga
+    if (site.terrace !== false && !hasTerrace && !(site.slope > 0)) {
+      const tw = Math.min(7, (ha1 - ha0) * 0.6), td = 3.4;
+      const tm = (ha0 + ha1) / 2;
+      const T = [tm - tw / 2, tm + tw / 2, hBack - td, hBack];
+      const clash = circles.some(([ca, co, cr]) => ca + cr > T[0] && ca - cr < T[1] && co + cr > T[2] && co - cr < T[3]);
+      if (!clash) {
+        slab(T[0], T[1], T[2], T[3], -0.01, 0.12, mat(0xc9c0b0, { tex: 'paving', roughness: 0.85 }), false);
+        slab(T[0] - 0.06, T[1] + 0.06, T[2] - 0.06, T[2], -0.01, 0.14, mat(0xb0a896, { tex: 'stone', roughness: 0.9 }), false);
+        out.push(T);
+      }
+    }
+    return out;
+  }
+
   _lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, items, seed, fence) {
     const r = rnd(seed * 17 + 3);
     const [hx0, hz0, hx1, hz1] = hb;
@@ -5005,6 +5115,7 @@ class Engine {
         if (end < e - 6) paved.push([dA - 0.6, dA + 0.6, end, e - 6]);
       }
     }
+    paved.push(...this._houseGarden(G, toW, toA, hc, door, slab, paved, groundItems, site, r));
     this._lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, groundItems, Math.floor(r() * 1000), site.fence && site.fence !== 'none');
 
     // ograda po rubu parcele (s ulazom na strani ulice)

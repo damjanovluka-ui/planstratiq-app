@@ -159,6 +159,8 @@ class Engine3D {
       'env': s.surroundings,
       'driveway': s.driveway,
       'neighbors': s.neighbors,
+      'flowerbeds': s.flowerbeds,
+      'terrace': s.terrace,
       if (s.slope > 0) ...{
         'slope': s.slope / 100,
         'down': [c.slopeDown().dx, c.slopeDown().dy],
