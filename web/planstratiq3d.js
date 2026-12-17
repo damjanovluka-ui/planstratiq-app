@@ -4585,11 +4585,15 @@ class Engine {
           if (along === 'a') slab(A0, A1, side > 0 ? O1 - 0.06 : O0, side > 0 ? O1 : O0 + 0.06, -0.01, 0.1, edge);
           else slab(side > 0 ? A1 - 0.06 : A0, side > 0 ? A1 : A0 + 0.06, O0, O1, -0.01, 0.1, edge);
           out.push([A0, A1, O0, O1]);
-          for (let t = s0 + 0.45; t < s1 - 0.3; t += 0.7 + r() * 0.25) {
-            const mid = fixed + side * (D * 0.45 + (r() - 0.5) * 0.15);
-            const [a, o] = along === 'a' ? [t, mid] : [mid, t];
-            if (r() < 0.55) shrubs.push([a, o, 0.22 + r() * 0.14]);
-            else for (let k = 0; k < 5; k++) flowers.push([a + (r() - 0.5) * 0.5, o + (r() - 0.5) * 0.4, Math.floor(r() * 5)]);
+          // dva reda: straga uz zid veći grmovi, sprijeda niže grmlje i cvijeće (boje u skupinama)
+          let fc = Math.floor(r() * 5);
+          for (let t = s0 + 0.4; t < s1 - 0.25; t += 0.55 + r() * 0.2) {
+            const [ab, ob] = along === 'a' ? [t, fixed + side * 0.3] : [fixed + side * 0.3, t];
+            shrubs.push([ab, ob, 0.26 + r() * 0.16]);
+            const [af, of] = along === 'a' ? [t + 0.25, fixed + side * 0.65] : [fixed + side * 0.65, t + 0.25];
+            if (r() < 0.25) fc = Math.floor(r() * 5);
+            if (r() < 0.4) shrubs.push([af, of, 0.14 + r() * 0.08]);
+            else for (let k = 0; k < 6; k++) flowers.push([af + (r() - 0.5) * 0.45, of + (r() - 0.5) * 0.3, fc]);
           }
           if (s1 - s0 > 3) {
             const [a, o] = along === 'a' ? [s0 + 0.35, fixed + side * D * 0.5] : [fixed + side * D * 0.5, s0 + 0.35];

@@ -97,6 +97,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 
 **Parcela i okolina**
 - Kuća stoji na parceli (automatski oko kuće ili zadane širine i dubine) s ograđenim travnjakom: drvena, metalna, žičana ograda, živica ili zid, s ulazom i prilazom do ulaznih vrata.
+- **Okućnica se uredi sama** (uključuje se u svojstvima parcele): gredice s malčem i kamenim rubnikom uz pročelje i prednji dio bokova kuće – veći grmovi uz zid, ispred niže grmlje i cvijeće u skupinama boja, tuje na krajevima – koje zaobilaze ulazna vrata, prilaz, stazu i objekte postavljene na parcelu; popločena terasa iza kuće (ne dodaje se ako je terasa već postavljena iz kataloga ili je teren nagnut).
 - Ispred je ulica s pločnicima, rubnjacima, uličnom rasvjetom i drvoredom.
 - Okolina po izboru: **susjedstvo** (susjedne kuće sa svojim vrtovima), **selo** (polja, rijetke kuće, puno drveća) ili **grad** (stambene zgrade); u daljini brežuljci.
 - Susjedne kuće (i zgrade u gradu) mogu se isključiti – ostaju ulica, polja i drveće.
