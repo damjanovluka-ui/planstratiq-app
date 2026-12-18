@@ -973,6 +973,43 @@ function plantParts(kind, seed) {
   plantGeoCache.set(key, res);
   return res;
 }
+/// Instancirane biljke (grmlje, tuje…) s pravim lišćem: list = [{ x, y, z, w, h, rot, seed, color }].
+function plantInstances(parent, kind, list) {
+  const bySeed = new Map();
+  for (const t of list) {
+    const sd = t.seed % 3;
+    if (!bySeed.has(sd)) bySeed.set(sd, []);
+    bySeed.get(sd).push(t);
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
+  for (const [sd, L] of bySeed) {
+    const p = plantParts(kind, sd + 11);
+    const meshes = [];
+    if (p.wood) meshes.push(['w', new THREE.InstancedMesh(p.wood, mat(0x5b4634, { roughness: 1 }), L.length)]);
+    if (p.core) meshes.push(['c', new THREE.InstancedMesh(p.core, vcMat(0xffffff), L.length)]);
+    if (p.leaves) {
+      const lm = leafMat(0xffffff);
+      const lf = new THREE.InstancedMesh(p.leaves, lm.m, L.length);
+      lf.customDepthMaterial = lm.dm;
+      lf.userData.noAO = true;
+      meshes.push(['l', lf]);
+    }
+    L.forEach((t, i) => {
+      q.setFromEuler(new THREE.Euler(0, t.rot || 0, 0));
+      m4.compose(pos.set(t.x, t.y || 0, t.z), q, sc.set(t.w, t.h, t.w));
+      col.set(t.color);
+      for (const [k, m] of meshes) {
+        m.setMatrixAt(i, m4);
+        if (k !== 'w') m.setColorAt(i, col);
+      }
+    });
+    for (const [, m] of meshes) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+    }
+  }
+}
 /// Biljka kao skupina mreža (za katalog): boja lišća = color.
 function plantMeshes(kind, seed, color, sx, sy, sz) {
   const p = plantParts(kind, seed);
@@ -4596,7 +4633,10 @@ class Engine {
             const [af, of] = along === 'a' ? [t + 0.25, fixed + side * 0.65] : [fixed + side * 0.65, t + 0.25];
             if (r() < 0.25) fc = Math.floor(r() * 5);
             if (r() < 0.4) shrubs.push([af, of, 0.14 + r() * 0.08]);
-            else for (let k = 0; k < 6; k++) flowers.push([af + (r() - 0.5) * 0.45, of + (r() - 0.5) * 0.3, fc]);
+            else {
+              shrubs.push([af, of, 0.09 + r() * 0.04]);
+              for (let k = 0; k < 7; k++) flowers.push([af + (r() - 0.5) * 0.45, of + (r() - 0.5) * 0.3, fc]);
+            }
           }
           if (s1 - s0 > 3) {
             const [a, o] = along === 'a' ? [s0 + 0.35, fixed + side * D * 0.5] : [fixed + side * D * 0.5, s0 + 0.35];
@@ -4620,16 +4660,12 @@ class Engine {
       bed('o', ha1, hBack + (hFront - hBack) * 0.45, hFront, 1);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
       if (shrubs.length) {
-        const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(0xffffff, { tex: 'carpet', roughness: 1 }), shrubs.length);
-        shrubs.forEach(([a, o, s], i) => {
+        const c = new THREE.Color();
+        plantInstances(G, 'bush', shrubs.map(([a, o, sz], i) => {
           const w = toW(a, o);
-          q.setFromEuler(new THREE.Euler(0, r() * 6, 0));
-          m4.compose(p.set(w.x, s * 0.75, w.z), q, sc.set(s * 1.25, s, s * 1.25));
-          im.setMatrixAt(i, m4);
-          im.setColorAt(i, col.setHSL(0.24 + r() * 0.1, 0.4 + r() * 0.2, 0.22 + r() * 0.1));
-        });
-        im.castShadow = im.receiveShadow = true;
-        G.add(im);
+          c.setHSL(0.24 + r() * 0.1, 0.38 + r() * 0.2, 0.3 + r() * 0.1);
+          return { x: w.x, z: w.z, w: sz * 2.6, h: sz * 2.3, rot: r() * 6, seed: i, color: c.getHex() };
+        }));
       }
       if (flowers.length) {
         const pal = [0xe8d04a, 0xd8485a, 0xf2f2f2, 0xa86ad0, 0xf09040];
@@ -4645,13 +4681,10 @@ class Engine {
         });
         G.add(stem, bloom);
       }
-      for (const [a, o] of thujas) {
+      if (thujas.length) plantInstances(G, 'column', thujas.map(([a, o], i) => {
         const w = toW(a, o);
-        const t = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 10), mat(0x2f5a2e, { tex: 'carpet', roughness: 1 }));
-        t.position.set(w.x, 0.8, w.z);
-        t.castShadow = true;
-        G.add(t);
-      }
+        return { x: w.x, z: w.z, w: 0.9, h: 1.7 + r() * 0.4, rot: r() * 6, seed: i, color: 0x3f6e3a };
+      }));
     }
     // terasa iza kuće (popločena), samo na ravnom terenu i ako nema terase iz kataloga
     if (site.terrace !== false && !hasTerrace && !(site.slope > 0)) {
@@ -6192,7 +6225,6 @@ class Engine {
       box(2.5, 0.08, 2.1, sx, 2.15, sz, mat(0x3f4347, { roughness: 0.7 }));
     }
     // grmlje i cvjetna gredica uz pročelje
-    const bushM = mat(0x4f7a34, { tex: 'carpet', roughness: 1 });
     const soil = mat(0x5e4a38, { tex: 'concrete', roughness: 1 });
     const bedZ = streetZ * (d / 2 + 0.6);
     for (const side of [-1, 1]) {
@@ -6200,14 +6232,12 @@ class Engine {
       if (x1 - x0 < 1.2) continue;
       if (gs * side > 0 && room > 2.6) continue;
       box(x1 - x0, 0.06, 0.9, (x0 + x1) / 2, 0.03, bedZ, soil, false);
+      const L = [];
       for (let x = x0 + 0.4; x < x1 - 0.2; x += 0.75 + r() * 0.3) {
-        const s = 0.28 + r() * 0.16;
-        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), bushM);
-        b.scale.set(s * 1.2, s, s * 1.2);
-        b.position.set(x, s * 0.8, bedZ);
-        b.castShadow = true;
-        grp.add(b);
+        const sz = 0.28 + r() * 0.16;
+        L.push({ x, z: bedZ, w: sz * 2.6, h: sz * 2.3, rot: r() * 6, seed: L.length, color: new THREE.Color().setHSL(0.25 + r() * 0.08, 0.4, 0.3 + r() * 0.08).getHex() });
       }
+      plantInstances(grp, 'bush', L);
     }
     return { drive: room > 2.6 ? am + xSign * gx : null, path: am + xSign * doorX };
   }
