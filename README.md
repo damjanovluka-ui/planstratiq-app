@@ -110,6 +110,11 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Na tlocrtu se vidi rub parcele, ulica i površina parcele.
 - **Teren s nagibom** (0–25 %, pada prema ulici, od ulice, lijevo ili desno): okolina, ulica, ograda i susjedi prate nagib, kuća stoji na ravnoj zaravni 1,5 m oko zidova s potpornim zidom prema višem i zidom zaravni prema nižem terenu; nagib se vidi i u presjeku.
 
+**Sunce, pogled i krov**
+- **Lokacija i sunce** (Svojstva → Lokacija i sunce): upiši adresu (OpenStreetMap) ili uzmi trenutnu lokaciju, odredi gdje je sjever na tlocrtu (strelica u kutu tlocrta). Sunce u 3D-u tada ima stvarni položaj za to mjesto, datum i sat (NOAA, ljetno vrijeme): u panelu sunca bira se sat i datum (Zima, Proljeće, Ljeto, Jesen, Danas), vide se izlazak, zalazak, duljina dana te visina i strana sunca, a gumb ▶ pusti cijeli dan od izlaska do zalaska da se vidi kako se sjene pomiču.
+- **Pogled izvana bez smetnji**: sve što stoji između kamere i kuće (susjedne zgrade, drveće, visoke biljke i objekti u dvorištu) privremeno nestane; kamera se ne može provući kroz susjednu zgradu nego se zaustavi ispred nje; zid kojem se kamera približi postane proziran pa se vidi unutra.
+- **Krov**: zidani dimnjak na krovu i bez kamina (može se isključiti), oluci uz strehe s odvodnim cijevima uz uglove zidova (koljeno od oluka do zida, obujmice).
+
 **Noć**
 - Doba dana ide od 0 do 24 h: noću je nebo tamno sa zvijezdama i mjesecom, svijetle lampe i lusteri, prozori kuće, susjeda i ulična rasvjeta.
 
