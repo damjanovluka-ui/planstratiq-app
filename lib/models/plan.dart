@@ -689,6 +689,10 @@ class Site {
     this.terrace = true,
     this.kind = 'house',
     this.floor = 3,
+    this.address,
+    this.lat,
+    this.lon,
+    this.north = 0,
   });
 
   /// Širina (istok–zapad) i dubina (sjever–jug) parcele u m; 0 = automatski oko kuće.
@@ -732,6 +736,16 @@ class Site {
 
   bool get isApartment => kind == 'apartment';
 
+  /// Adresa i koordinate (za stvarni položaj sunca i sjene).
+  String? address;
+  double? lat;
+  double? lon;
+
+  /// Gdje je sjever: kut u stupnjevima od vrha tlocrta, u smjeru kazaljke na satu (0 = gore).
+  double north;
+
+  bool get hasLocation => lat != null && lon != null;
+
   Map<String, dynamic> toJson() => {
         'width': width,
         'depth': depth,
@@ -749,6 +763,10 @@ class Site {
         if (!terrace) 'terrace': false,
         if (kind != 'house') 'kind': kind,
         if (floor != 3) 'floor': floor,
+        if (address != null) 'address': address,
+        if (lat != null) 'lat': lat,
+        if (lon != null) 'lon': lon,
+        if (north != 0) 'north': north,
       };
 
   factory Site.fromJson(Map<String, dynamic> j) {
@@ -770,6 +788,10 @@ class Site {
       terrace: j['terrace'] != false,
       kind: j['kind'] == 'apartment' ? 'apartment' : 'house',
       floor: (j['floor'] as num?)?.toInt().clamp(0, 30) ?? 3,
+      address: j['address'] as String?,
+      lat: (j['lat'] as num?)?.toDouble(),
+      lon: (j['lon'] as num?)?.toDouble(),
+      north: (j['north'] as num?)?.toDouble() ?? 0,
     );
   }
 }

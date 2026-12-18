@@ -78,7 +78,7 @@ class Engine3D {
         },
         s.id,
       );
-  void setTime(double hour) => _js.setOptions(jsonEncode({'time': hour}));
+  void setTime(double hour, [int? doy]) => _js.setOptions(jsonEncode({'time': hour, if (doy != null) 'doy': doy}));
   void setShowAll(bool v) => _js.setOptions(jsonEncode({'showAll': v}));
   void setMeasure(bool v) => _js.setOptions(jsonEncode({'measure': v}));
   void frame() => _js.frame();
@@ -119,6 +119,11 @@ class Engine3D {
         if (plan.gableKind != 'same') 'gable': {'kind': plan.gableKind, if (plan.gableKind == 'plaster') 'color': plan.facadeColor},
       },
       'site': _siteJson(c),
+      'sun': {
+        'north': plan.site.north,
+        if (plan.site.hasLocation) 'lat': plan.site.lat,
+        if (plan.site.hasLocation) 'lon': plan.site.lon,
+      },
       ..._levelJson(c, active),
       'others': [
         for (var i = 0; i < plan.levels.length; i++)

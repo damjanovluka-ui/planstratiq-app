@@ -96,6 +96,18 @@ function toLocal(it, x, y) {
   return { x: dx * Math.cos(r) + dz * Math.sin(r), z: -dx * Math.sin(r) + dz * Math.cos(r) };
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/// Položaj sunca (NOAA): visina i azimut (od sjevera, u smjeru kazaljke) u stupnjevima; h = lokalno zonsko vrijeme.
+function solarPosition(lat, lon, doy, h) {
+  const g = (2 * Math.PI / 365) * (doy - 1 + (h - 12) / 24);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const zone = Math.round(lon / 15) + (lat > 0 && doy >= 88 && doy <= 300 ? 1 : 0);
+  const tst = h * 60 + eq + 4 * lon - 60 * zone;
+  const ha = ((tst / 4 - 180) * Math.PI) / 180, la = (lat * Math.PI) / 180;
+  const cz = clamp(Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha), -1, 1);
+  const az = (Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) * 180) / Math.PI + 180;
+  return { elevation: 90 - (Math.acos(cz) * 180) / Math.PI, azimuth: ((az % 360) + 360) % 360 };
+}
 let _poolTex = null;
 /// mekani kružni sjaj (svjetlo ulične svjetiljke / izloga na tlu)
 function glowPoolTex() {
@@ -3215,6 +3227,15 @@ class Engine {
 
   setPlan(json) {
     try { this.plan = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { console.error('[Planstratiq3D] JSON', e); return; }
+    {
+      const S = this.plan.sun || {};
+      const key = JSON.stringify(S);
+      if (key !== this._sunKey) {
+        this._sunKey = key;
+        this.sunLoc = S;
+        if (this.time != null) queueMicrotask(() => this.setTime(this.time));
+      }
+    }
     const fy = this.plan.elevation || 0;
     if (Math.abs(fy - this.fy) > 0.001) {
       const d = fy - this.fy;
@@ -3243,6 +3264,7 @@ class Engine {
 
   setOptions(json) {
     const o = typeof json === 'string' ? JSON.parse(json) : json;
+    if (o.doy != null) this.doy = o.doy;
     if (o.time != null) this.setTime(o.time);
     if (o.showAll != null) { this.showAll = !!o.showAll; this._applyVisibility(); }
     if (o.measure != null) this._setMeasure(!!o.measure);
@@ -3464,12 +3486,31 @@ class Engine {
 
   setTime(h) {
     this.time = h;
-    // sunce: izlazi u 6, zalazi u 20; izvan toga je ispod obzora (noć)
-    const t = (h - 6) / 14;
-    const elevDeg = 62 * Math.sin(Math.PI * t);
-    const elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
-    const az = Math.PI * clamp(t, 0, 1);
-    const dir = new THREE.Vector3(Math.cos(elev) * Math.cos(az), Math.sin(elev), Math.cos(elev) * Math.sin(az));
+    const L = this.sunLoc || {};
+    const doy = this.doy || 172;
+    let elevDeg, dir, az;
+    // smjer azimuta A (od sjevera, u smjeru kazaljke) u sceni: sjever je za „north” zakrenut od vrha tlocrta (−z)
+    const north = THREE.MathUtils.degToRad(L.north || 0);
+    const azDir = (A, el) => {
+      const th = north + A;
+      return new THREE.Vector3(Math.cos(el) * Math.sin(th), Math.sin(el), -Math.cos(el) * Math.cos(th));
+    };
+    if (L.lat != null && L.lon != null) {
+      // stvarni položaj sunca za lokaciju, datum i sat (NOAA)
+      const P = solarPosition(L.lat, L.lon, doy, h);
+      elevDeg = P.elevation;
+      const elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
+      dir = azDir(THREE.MathUtils.degToRad(P.azimuth), elev);
+      az = Math.atan2(dir.z, dir.x);
+    } else {
+      // bez lokacije: tipičan dan (izlazak 6, zalazak 20), visina ovisi o godišnjem dobu (~45° N)
+      const t = (h - 6) / 14;
+      const decl = 23.44 * Math.sin((2 * Math.PI * (doy - 81)) / 365);
+      elevDeg = (45 + decl) * Math.sin(Math.PI * t);
+      const elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
+      dir = azDir(Math.PI * (0.5 + clamp(t, 0, 1)), elev);
+      az = Math.atan2(dir.z, dir.x);
+    }
     // noć: 0 danju, 1 kad je sunce ~8° ispod obzora
     const night = clamp((2 - elevDeg) / 10, 0, 1);
     this.night = night;

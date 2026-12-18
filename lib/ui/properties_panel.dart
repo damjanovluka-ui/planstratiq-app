@@ -10,6 +10,7 @@ import '../models/geometry.dart';
 import '../models/heating.dart';
 import '../models/materials.dart';
 import '../models/plan.dart';
+import 'location_editor.dart';
 import '../models/topology.dart';
 import '../state/plan_controller.dart';
 import 'catalog_panel.dart';
@@ -698,6 +699,7 @@ class PropertiesPanel extends StatelessWidget {
         Text('Stan je dio stambene zgrade u gradu: susjedni stanovi uz bokove, katovi ispod i iznad, a okolo ulice i zgrade. '
             'Okolina se ne bira – za kuću s vrtom promijeni vrstu objekta.',
             style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+        LocationEditor(key: const ValueKey('loc'), c: c),
       ];
     }
     return [
@@ -777,6 +779,7 @@ class PropertiesPanel extends StatelessWidget {
           ),
         ]),
       ],
+      LocationEditor(key: const ValueKey('loc'), c: c),
     ];
   }
 

@@ -692,6 +692,7 @@ class _EditorPageState extends State<EditorPage> {
         Positioned(left: 12, top: 12, bottom: 64, child: Align(alignment: Alignment.topLeft, child: _ToolDock(c: c, onCancel: () => editorKey.currentState?.cancelTool()))),
         Positioned(left: 12, bottom: 12, child: _ZoomControls(editorKey: editorKey, zoom: zoom, c: c)),
         Positioned(bottom: 64, left: 72, right: 12, child: Center(child: _ToolHint(c: c))),
+        Positioned(right: 12, top: 12, child: IgnorePointer(child: _NorthArrow(deg: c.plan.site.north))),
         if (c.plan.isEmpty && c.plan.image == null && c.tool == Tool.select)
           Positioned.fill(
               child: Padding(
@@ -979,4 +980,51 @@ class _EmptyState extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Strelica sjevera u kutu tlocrta (prema Svojstva → Lokacija i sunce).
+class _NorthArrow extends StatelessWidget {
+  const _NorthArrow({required this.deg});
+  final double deg;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Sjever',
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white.withAlpha(230),
+            shape: BoxShape.circle,
+            border: Border.all(color: Pal.line),
+          ),
+          child: Transform.rotate(
+            angle: deg * 3.141592653589793 / 180,
+            child: CustomPaint(painter: _NorthPainter()),
+          ),
+        ),
+      );
+}
+
+class _NorthPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final up = Path()
+      ..moveTo(c.dx, c.dy - 15)
+      ..lineTo(c.dx + 6, c.dy + 3)
+      ..lineTo(c.dx, c.dy)
+      ..lineTo(c.dx - 6, c.dy + 3)
+      ..close();
+    canvas.drawPath(up, Paint()..color = Pal.ink);
+    final tp = TextPainter(
+      text: TextSpan(text: 'S', style: AppText.ui(size: 10, weight: FontWeight.w800, color: Pal.ink)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(c.dx - tp.width / 2, c.dy + 4));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }

@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 import '../app/theme.dart';
 import '../models/catalog.dart';
 import '../models/geometry.dart';
+import '../models/solar.dart';
 import '../state/plan_controller.dart';
 import '../ui/common.dart';
 import '../ui/web_files.dart';
@@ -26,6 +27,8 @@ class Viewer3D extends StatefulWidget {
 class _Viewer3DState extends State<Viewer3D> {
   static ViewMode3D _mode = ViewMode3D.orbit;
   static double _hour = 15;
+  static int _doy = dayOfYear(DateTime.now());
+  Timer? _play;
   final engine = Engine3D.instance;
   int _sentRevision = -1;
   Selection _sentSel = Selection.none;
@@ -48,6 +51,7 @@ class _Viewer3DState extends State<Viewer3D> {
     c.removeListener(_onPlanChanged);
     engine.removeListener(_onEngine);
     _debounce?.cancel();
+    _play?.cancel();
     c.walker.value = null;
     super.dispose();
   }
@@ -60,6 +64,105 @@ class _Viewer3DState extends State<Viewer3D> {
     if (c.revision == _sentRevision) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 30), _push);
+  }
+
+  void _setSun(double h, [int? doy]) {
+    setState(() {
+      _hour = h;
+      if (doy != null) _doy = doy;
+    });
+    engine.setTime(_hour, _doy);
+  }
+
+  /// Dan u pokretu: sunce od izlaska do zalaska u ~20 sekundi (sjene se pomiču).
+  void _togglePlay() {
+    if (_play != null) {
+      _play!.cancel();
+      setState(() => _play = null);
+      return;
+    }
+    final st = c.plan.site;
+    final rs = st.hasLocation ? sunriseSunset(st.lat!, st.lon!, _doy) : null;
+    final from = rs?.$1 ?? 6.0, to = rs?.$2 ?? 20.0;
+    var h = (_hour < from || _hour >= to - 0.1) ? from : _hour;
+    _play = Timer.periodic(const Duration(milliseconds: 50), (t) {
+      h += (to - from) / 400;
+      if (h >= to) {
+        t.cancel();
+        if (mounted) setState(() => _play = null);
+        return;
+      }
+      if (mounted) _setSun(h);
+    });
+    setState(() {});
+  }
+
+  Widget _sunPanel() {
+    final st = c.plan.site;
+    final rs = st.hasLocation ? sunriseSunset(st.lat!, st.lon!, _doy) : null;
+    final sp = st.hasLocation ? sunPosition(st.lat!, st.lon!, _doy, _hour) : null;
+    Widget season(String label, int doy) => Padding(
+          padding: const EdgeInsets.only(right: 4, bottom: 4),
+          child: ChoiceChip(
+            label: Text(label, style: AppText.ui(size: 11.5)),
+            visualDensity: VisualDensity.compact,
+            selected: (_doy - doy).abs() <= 2,
+            onSelected: (_) => _setSun(_hour, doy),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('Sunce i sjene', style: AppText.ui(size: 12, weight: FontWeight.w600, color: Pal.muted)),
+        const Spacer(),
+        Text('${fmtClock(_hour)} h', style: AppText.narrow(size: 14, weight: FontWeight.w700)),
+        IconButton(
+          tooltip: _play == null ? 'Pusti dan: sjene od izlaska do zalaska' : 'Zaustavi',
+          visualDensity: VisualDensity.compact,
+          icon: Icon(_play == null ? Icons.play_circle_outline : Icons.pause_circle_outline, size: 22),
+          onPressed: _togglePlay,
+        ),
+      ]),
+      Slider(value: _hour, min: 0, max: 24, divisions: 96, onChanged: (v) => _setSun(v)),
+      Row(children: [
+        Text('Datum', style: AppText.ui(size: 12, color: Pal.muted)),
+        const Spacer(),
+        Text(fmtDay(_doy), style: AppText.ui(size: 12.5, weight: FontWeight.w600)),
+      ]),
+      Slider(value: _doy.toDouble(), min: 1, max: 365, onChanged: (v) => _setSun(_hour, v.round())),
+      Wrap(children: [
+        season('Zima', 355),
+        season('Proljeće', 79),
+        season('Ljeto', 172),
+        season('Jesen', 265),
+        season('Danas', dayOfYear(DateTime.now())),
+      ]),
+      const SizedBox(height: 4),
+      if (st.hasLocation) ...[
+        Text(st.address ?? '${st.lat!.toStringAsFixed(3)}, ${st.lon!.toStringAsFixed(3)}',
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 11.5, weight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Text(
+          rs == null
+              ? 'Sunce danas ne izlazi ili ne zalazi.'
+              : 'Izlazak ${fmtClock(rs.$1)} · zalazak ${fmtClock(rs.$2)} · ${fmtClock(rs.$2 - rs.$1).replaceFirst(':', ' h ')} min dana',
+          style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.3),
+        ),
+        if (sp != null)
+          Text(
+            sp.elevation > 0
+                ? 'Sunce je ${sp.elevation.round()}° iznad obzora, ${_compass(sp.azimuth)} (${sp.azimuth.round()}°).'
+                : 'Sunce je ispod obzora.',
+            style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.3),
+          ),
+      ] else
+        Text('Upiši adresu u Svojstvima (Lokacija i sunce) i sjene će biti točne za tvoju parcelu.',
+            style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.35)),
+    ]);
+  }
+
+  static String _compass(double az) {
+    const n = ['sjeveru', 'sjeveroistoku', 'istoku', 'jugoistoku', 'jugu', 'jugozapadu', 'zapadu', 'sjeverozapadu'];
+    return 'na ${n[((az + 22.5) % 360 ~/ 45)]}';
   }
 
   void _push() {
@@ -132,7 +235,7 @@ class _Viewer3DState extends State<Viewer3D> {
               el.style.height = '100%';
               engine.mount(el);
               engine.setMode(_mode.name);
-              engine.setTime(_hour);
+              engine.setTime(_hour, _doy);
               engine.setShowAll(_showAll);
               _push();
             },
@@ -231,30 +334,8 @@ class _Viewer3DState extends State<Viewer3D> {
             if (_timeOpen) ...[
               const SizedBox(height: 8),
               FloatPanel(
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
-                child: SizedBox(
-                  width: 230,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Text('Doba dana', style: AppText.ui(size: 12, weight: FontWeight.w600, color: Pal.muted)),
-                      const Spacer(),
-                      Text('${_hour.floor() % 24}:${((_hour % 1) * 60).round().toString().padLeft(2, '0')} h',
-                          style: AppText.narrow(size: 14, weight: FontWeight.w700)),
-                    ]),
-                    Slider(
-                      value: _hour,
-                      min: 0,
-                      max: 24,
-                      divisions: 96,
-                      onChanged: (v) {
-                        setState(() => _hour = v);
-                        engine.setTime(v);
-                      },
-                    ),
-                    Text(_hour < 5.5 || _hour > 20.5 ? 'Noć: svijetle lampe i lusteri koje si postavio.' : 'Sjever je na vrhu tlocrta.',
-                        style: AppText.ui(size: 11.5, color: Pal.muted)),
-                  ]),
-                ),
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+                child: SizedBox(width: 270, child: _sunPanel()),
               ),
             ],
           ]),
