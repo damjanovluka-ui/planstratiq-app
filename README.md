@@ -96,6 +96,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 - Fasada je jednolika preko svih katova (međukatna ploča se ne vidi kao traka), a zabat je u ravnini zida.
 
 **Parcela i okolina**
+- **Kuća ili stan** (Svojstva → Vrsta objekta): stan je dio stambene zgrade u gradu – okolina se ne bira. Oko stana se sama gradi zgrada: susjedni stanovi uz bokove i straga, katovi ispod (u prizemlju ulaz i izlozi) i iznad, ravni krov s atikom, prozori s klupčicama i balkoni na pročelju, u fasadi koju odabereš. Bira se kat stana (prizemlje do 20. kata) i strana ulice; tlo i grad su toliko niže, pa se kroz prozore vidi ulica odozgo. Katovi iznad se izvana pokažu kad je uključen prikaz svih etaža. Stan nema parcelu, ogradu, vrt ni krov kuće, a na tlocrtu se ne crta parcela. Predložak „Stan s dvije sobe” je odmah stan na 3. katu.
 - Kuća stoji na parceli (automatski oko kuće ili zadane širine i dubine) s ograđenim travnjakom: drvena, metalna, žičana ograda, živica ili zid, s ulazom i prilazom do ulaznih vrata.
 - **Okućnica se uredi sama** (uključuje se u svojstvima parcele): gredice s malčem i kamenim rubnikom uz pročelje i prednji dio bokova kuće – veći grmovi uz zid, ispred niže grmlje i cvijeće u skupinama boja, tuje na krajevima – koje zaobilaze ulazna vrata, prilaz, stazu i objekte postavljene na parcelu; popločena terasa iza kuće (ne dodaje se ako je terasa već postavljena iz kataloga ili je teren nagnut).
 - Ispred je ulica s pločnicima, rubnjacima, uličnom rasvjetom i drvoredom.

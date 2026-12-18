@@ -787,6 +787,11 @@ class PropertiesPanel extends StatelessWidget {
         ]);
     return [
       const SectionTitle('Fasada'),
+      if (p.site.isApartment)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text('Fasada cijele zgrade oko stana.', style: AppText.ui(size: 12, color: Pal.muted)),
+        ),
       kinds(p.facadeKind, facadeKinds, (v) => c.mutate(() => p.facadeKind = v)),
       if (p.facadeKind == 'plaster') ...[
         const SizedBox(height: 8),
@@ -797,6 +802,7 @@ class PropertiesPanel extends StatelessWidget {
           onPick: (v) => c.mutate(() => p.facadeColor = v),
         ),
       ],
+      if (!p.site.isApartment) ...[
       const SizedBox(height: 10),
       Text('Donji dio prizemlja', style: AppText.ui(size: 12.5, weight: FontWeight.w600)),
       const SizedBox(height: 4),
@@ -814,6 +820,7 @@ class PropertiesPanel extends StatelessWidget {
       const SizedBox(height: 4),
       kinds(p.gableKind, const {'same': 'Isto kao fasada', 'wood': 'Drvena obloga', 'stone': 'Kamen', 'brick': 'Opeka', 'plaster': 'Žbuka'},
           (v) => c.mutate(() => p.gableKind = v)),
+      ],
       const SizedBox(height: 10),
       Text('Stolarija (okviri prozora i vrata)', style: AppText.ui(size: 12.5, weight: FontWeight.w600)),
       const SizedBox(height: 4),
