@@ -452,7 +452,7 @@ class _CatalogPanelState extends State<CatalogPanel> {
                         width: 84,
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F7F6),
+                          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE8EEF0), Color(0xFFC9D4D8)]),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Pal.lineSoft),
                         ),
@@ -544,48 +544,88 @@ class _CatalogPanelState extends State<CatalogPanel> {
           ),
         ]),
       ),
-      if (stores.length > 1 || source != null)
-        _chipRow([
-          _chip('Sve trgovine', source == null, () => _go(keepCat: true)),
-          for (final st in stores)
-            _chip('${storeName(st)}  ${storeCounts[st]}', source == st, () => _go(store: st, keepCat: true), dot: storeColor(st)),
-        ]),
-      _chipRow([
-        _chip('Sve kategorije', category == null, () => _go(keepStore: true)),
-        for (final cat in cats) _chip('$cat  ${catCounts[cat]}', category == cat, () => _go(cat: cat, keepStore: true)),
-      ]),
+      // filteri: jednostavni padajući izbornici s natpisom (trgovina, vrsta, stil, poredak)
       Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 8, 2),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
         child: Row(children: [
-          const Spacer(),
-          if (source == null || source == genericSource)
-            PopupMenuButton<String?>(
-              tooltip: 'Stil',
-              onSelected: (v) => setState(() => styleId = v == '' ? null : v),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: '', child: Text('Svi stilovi')),
-                for (final s in styles) PopupMenuItem(value: s.id, child: Text('${s.name} (${s.series})')),
+          Expanded(
+            child: _filterBox<String?>(
+              label: 'Trgovina',
+              value: source == null ? 'Sve trgovine' : storeName(source!),
+              dot: source == null ? null : storeColor(source),
+              items: [
+                (null, 'Sve trgovine', null),
+                for (final st in stores) (st, '${storeName(st)} (${storeCounts[st]})', storeColor(st)),
               ],
-              child: _miniButton(Icons.palette_outlined, styleId == null ? 'Stil' : styleById(styleId).name),
+              onSelected: (v) => v == null ? _go(keepCat: true) : _go(store: v, keepCat: true),
             ),
-          PopupMenuButton<_Sort>(
-            tooltip: 'Poredak',
-            onSelected: (v) => setState(() => sort = v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: _Sort.recommended, child: Text('Preporučeno')),
-              PopupMenuItem(value: _Sort.priceUp, child: Text('Cijena: od najniže')),
-              PopupMenuItem(value: _Sort.priceDown, child: Text('Cijena: od najviše')),
-              PopupMenuItem(value: _Sort.name, child: Text('Naziv')),
-            ],
-            child: _miniButton(Icons.sort, switch (sort) {
-              _Sort.recommended => 'Preporučeno',
-              _Sort.priceUp => 'Cijena ↑',
-              _Sort.priceDown => 'Cijena ↓',
-              _Sort.name => 'Naziv',
-            }),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _filterBox<String?>(
+              label: 'Vrsta',
+              value: category ?? 'Sve vrste',
+              items: [
+                (null, 'Sve vrste', null),
+                for (final cat in cats) (cat, '$cat (${catCounts[cat]})', null),
+              ],
+              onSelected: (v) => v == null ? _go(keepStore: true) : _go(cat: v, keepStore: true),
+            ),
           ),
         ]),
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+        child: Row(children: [
+          if (source == null || source == genericSource) ...[
+            Expanded(
+              child: _filterBox<String?>(
+                label: 'Stil',
+                value: styleId == null ? 'Svi stilovi' : styleById(styleId).name,
+                items: [
+                  (null, 'Svi stilovi', null),
+                  for (final st in styles) (st.id, st.name, null),
+                ],
+                onSelected: (v) => setState(() => styleId = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: _filterBox<_Sort>(
+              label: 'Poredaj',
+              value: switch (sort) {
+                _Sort.recommended => 'Preporučeno',
+                _Sort.priceUp => 'Najjeftinije prvo',
+                _Sort.priceDown => 'Najskuplje prvo',
+                _Sort.name => 'Po nazivu',
+              },
+              items: const [
+                (_Sort.recommended, 'Preporučeno', null),
+                (_Sort.priceUp, 'Najjeftinije prvo', null),
+                (_Sort.priceDown, 'Najskuplje prvo', null),
+                (_Sort.name, 'Po nazivu', null),
+              ],
+              onSelected: (v) => setState(() => sort = v),
+            ),
+          ),
+        ]),
+      ),
+      if (source != null || category != null || styleId != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () {
+                setState(() => styleId = null);
+                _go();
+              },
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+              label: const Text('Poništi filtere'),
+            ),
+          ),
+        ),
       Expanded(
         child: list.isEmpty
             ? Padding(
@@ -619,10 +659,55 @@ class _CatalogPanelState extends State<CatalogPanel> {
     ]);
   }
 
-  Widget _chipRow(List<Widget> chips) => SizedBox(
-        height: 40,
-        child: HStrip(
-            builder: (ctl) => ListView(controller: ctl, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(14, 6, 14, 2), children: chips)),
+  /// Padajući izbornik s malim natpisom iznad odabrane vrijednosti – kao polje u obrascu.
+  Widget _filterBox<T>({
+    required String label,
+    required String value,
+    required List<(T, String, Color?)> items,
+    required void Function(T) onSelected,
+    Color? dot,
+  }) =>
+      PopupMenuButton<T>(
+        tooltip: label,
+        onSelected: onSelected,
+        constraints: const BoxConstraints(maxHeight: 420, minWidth: 200),
+        itemBuilder: (_) => [
+          for (final (v, text, c) in items)
+            PopupMenuItem<T>(
+              value: v,
+              height: 38,
+              child: Row(children: [
+                if (c != null) ...[
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(child: Text(text, style: AppText.ui(size: 13, weight: text.startsWith(value) ? FontWeight.w700 : FontWeight.w400))),
+              ]),
+            ),
+        ],
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 5, 6, 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(label, style: AppText.ui(size: 10.5, color: Pal.muted)),
+                Row(children: [
+                  if (dot != null) ...[
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(size: 13, weight: FontWeight.w600))),
+                ]),
+              ]),
+            ),
+            const Icon(Icons.expand_more, size: 18, color: Pal.muted),
+          ]),
+        ),
       );
 
   Widget _footer() {
@@ -657,38 +742,6 @@ class _CatalogPanelState extends State<CatalogPanel> {
       ]),
     );
   }
-
-  Widget _miniButton(IconData icon, String label) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 15, color: Pal.inkSoft),
-          const SizedBox(width: 4),
-          Text(label, style: AppText.ui(size: 12, weight: FontWeight.w600, color: Pal.inkSoft)),
-        ]),
-      );
-
-  Widget _chip(String label, bool active, VoidCallback onTap, {Color? dot}) => Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? Pal.ink : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: active ? Pal.ink : Pal.line),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (dot != null) ...[
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: active ? 1 : 0))),
-                const SizedBox(width: 6),
-              ],
-              Text(label, style: AppText.ui(size: 12, weight: FontWeight.w500, color: active ? Colors.white : Pal.inkSoft)),
-            ]),
-          ),
-        ),
-      );
 
   /// Sličan namještaj (isti oblik) iz drugih trgovina, po cijeni.
   List<_Entry> _alternatives(_Entry e) {
@@ -730,7 +783,7 @@ class _CatalogPanelState extends State<CatalogPanel> {
             child: AspectRatio(
               aspectRatio: 1.35,
               child: Container(
-                decoration: BoxDecoration(color: const Color(0xFFF5F7F6), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE8EEF0), Color(0xFFC9D4D8)]), borderRadius: BorderRadius.circular(12)),
                 padding: const EdgeInsets.all(10),
                 child: ListenableBuilder(listenable: Thumbnails.instance, builder: (_, __) => _thumb(v, 160)),
               ),
@@ -933,7 +986,20 @@ class _ModelCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: Container(color: const Color(0xFFF5F7F6), padding: const EdgeInsets.all(6), child: _thumb(main, 120))),
+          Expanded(
+            child: Container(
+              // nježan gradijent: i bijeli i tamni namještaj se jasno vide
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFE8EEF0), Color(0xFFC9D4D8)],
+                ),
+              ),
+              padding: const EdgeInsets.all(6),
+              child: _thumb(main, 120),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
