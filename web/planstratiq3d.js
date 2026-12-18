@@ -3488,7 +3488,7 @@ class Engine {
     this.time = h;
     const L = this.sunLoc || {};
     const doy = this.doy || 172;
-    let elevDeg, dir, az;
+    let elevDeg, dir, az, elev;
     // smjer azimuta A (od sjevera, u smjeru kazaljke) u sceni: sjever je za „north” zakrenut od vrha tlocrta (−z)
     const north = THREE.MathUtils.degToRad(L.north || 0);
     const azDir = (A, el) => {
@@ -3499,7 +3499,7 @@ class Engine {
       // stvarni položaj sunca za lokaciju, datum i sat (NOAA)
       const P = solarPosition(L.lat, L.lon, doy, h);
       elevDeg = P.elevation;
-      const elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
+      elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
       dir = azDir(THREE.MathUtils.degToRad(P.azimuth), elev);
       az = Math.atan2(dir.z, dir.x);
     } else {
@@ -3507,7 +3507,7 @@ class Engine {
       const t = (h - 6) / 14;
       const decl = 23.44 * Math.sin((2 * Math.PI * (doy - 81)) / 365);
       elevDeg = (45 + decl) * Math.sin(Math.PI * t);
-      const elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
+      elev = THREE.MathUtils.degToRad(Math.max(3, elevDeg));
       dir = azDir(Math.PI * (0.5 + clamp(t, 0, 1)), elev);
       az = Math.atan2(dir.z, dir.x);
     }
