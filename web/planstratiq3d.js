@@ -3770,9 +3770,22 @@ class Engine {
     const brick = mat(0xffffffff, { tex: 'brick', roughness: 0.9 });
     const plaster = this._facade ? facadeMat(this._facade.hi, this._facade.hiColor) : mat(0xece7df, { tex: 'plaster', roughness: 0.95 });
     const inner = mat(0xf2efe9, { roughness: 0.95 });
-    for (const { L } of built) {
-      for (const it of L.items || []) {
-        if (!SRC.has(it.shape)) continue;
+    const jobs = [];
+    for (const { L } of built) for (const it of L.items || []) if (SRC.has(it.shape)) jobs.push({ L, it });
+    // bez kamina/peći: zidani dimnjak za kotlovnicu, blizu sljemena na jednoj trećini kuće
+    if (!jobs.length && roofG && (p.roofStyle || {}).chimney !== false && (p.roofStyle || {}).type !== 'flat') {
+      const b = this._bounds(true);
+      const lx = b.max.x - b.min.x, lz = b.max.z - b.min.z;
+      const along = lx >= lz;
+      const turn = !!(p.roofStyle || {}).turn;
+      const ridgeX = along !== turn;
+      const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+      const x = ridgeX ? b.min.x + lx * 0.68 : cx + Math.min(0.6, lx * 0.1);
+      const z = ridgeX ? cz + Math.min(0.6, lz * 0.1) : b.min.z + lz * 0.68;
+      jobs.push({ L: top.L, it: { shape: 'chimney', x, y: z, w: 0.55, d: 0.55, rotation: 0, auto: true } });
+    }
+    for (const { L, it } of jobs) {
+      {
         // položaj dimovodne cijevi
         const r = it.rotation || 0;
         const back = it.shape === 'fireplace' || it.shape === 'fireplace_modern' ? -(it.d || 0.5) / 2 + 0.25 : 0;
@@ -3802,9 +3815,9 @@ class Engine {
         if (!Number.isFinite(roofY) || roofY < base) roofY = base + 0.3;
         const yTop = roofY + 0.9;
         const g = roofG || this.world;
-        const startY = tl.attic ? (tl.elevation || 0) : base - 0.3;
-        const stack = col(g, startY, yTop, tl.attic ? plaster : brick);
-        if (stack && tl.attic) {
+        const startY = it.auto ? roofY - 0.45 : tl.attic ? (tl.elevation || 0) : base - 0.3;
+        const stack = col(g, startY, yTop, tl.attic && !it.auto ? plaster : brick);
+        if (stack && tl.attic && !it.auto) {
           // u potkrovlju ožbukan, iznad krova opeka
           col(g, roofY - 0.05, yTop, brick);
         }
@@ -5232,6 +5245,7 @@ class Engine {
     }
     this._occFrame = (this._occFrame || 0) + 1;
     const all = list.concat(items);
+    this._fadeWalls(orbit);
     if (!orbit) {
       for (const E of all) this._occSet(E, false);
       return;
@@ -5271,6 +5285,48 @@ class Engine {
         }
       }
       this._occSet(E, hide);
+    }
+  }
+
+  /// Zid kojem se kamera približi (izvana) postane proziran, da se vidi kroz njega.
+  _fadeWalls(orbit) {
+    const cam = this.camera.position, tgt = this.orbit.target;
+    const fadeCache = this._fadeCache || (this._fadeCache = new Map());
+    const fadeOf = (m) => {
+      if (!fadeCache.has(m)) {
+        const f = m.clone();
+        f.transparent = true;
+        f.opacity = 0.16;
+        f.depthWrite = false;
+        fadeCache.set(m, f);
+      }
+      return fadeCache.get(m);
+    };
+    const box = this._fadeBox || (this._fadeBox = new THREE.Box3());
+    const ray = new THREE.Ray(cam.clone(), tgt.clone().sub(cam).normalize());
+    const dT = cam.distanceTo(tgt);
+    const hit = new THREE.Vector3();
+    for (const g of this.wallGroups.values()) {
+      let fade = false;
+      if (orbit && g.visible) {
+        box.setFromObject(g);
+        const d = box.distanceToPoint(cam);
+        fade = d < 2.2 && !!ray.intersectBox(box, hit) && hit.distanceTo(cam) < dT;
+      }
+      if (!!g.userData._faded === fade) continue;
+      g.userData._faded = fade;
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        if (fade) {
+          if (o.userData._origMat) return;
+          o.userData._origMat = o.material;
+          o.material = Array.isArray(o.material) ? o.material.map(fadeOf) : fadeOf(o.material);
+          o.userData._origCast = o.castShadow;
+        } else if (o.userData._origMat) {
+          o.material = o.userData._origMat;
+          delete o.userData._origMat;
+        }
+      });
     }
   }
 

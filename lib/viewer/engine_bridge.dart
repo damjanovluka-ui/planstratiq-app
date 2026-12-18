@@ -115,6 +115,7 @@ class Engine3D {
         'overhang': plan.roofOverhang,
         'color': plan.roofColor,
         'turn': plan.roofTurn,
+        'chimney': plan.roofChimney,
         if (plan.gableKind != 'same') 'gable': {'kind': plan.gableKind, if (plan.gableKind == 'plaster') 'color': plan.facadeColor},
       },
       'site': _siteJson(c),

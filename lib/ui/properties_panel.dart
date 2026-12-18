@@ -891,6 +891,14 @@ class PropertiesPanel extends StatelessWidget {
             title: Text(p.roofType == 'shed' ? 'Zakreni smjer pada' : 'Zakreni sljeme za 90°', style: AppText.ui(size: 13)),
           ),
       ],
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: p.roofChimney,
+        onChanged: (v) => c.mutate(() => p.roofChimney = v),
+        title: Text('Dimnjak na krovu', style: AppText.ui(size: 13)),
+        subtitle: Text('Kamin, peć ili dimnjak iz kataloga uvijek dobiju svoj dimnjak.', style: AppText.ui(size: 11.5, color: Pal.muted)),
+      ),
       const SizedBox(height: 6),
       Swatches(
         colors: const [0xFFA5533A, 0xFF8C3B2A, 0xFF5E4033, 0xFF3F4347, 0xFF6E7378, 0xFF2F4A3A, 0xFFB9B3A8],

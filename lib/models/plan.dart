@@ -500,6 +500,9 @@ class Plan {
   /// Zakreni sljeme za 90° (dvostrešni krov) ili smjer pada (jednostrešni).
   bool roofTurn = false;
 
+  /// Zidani dimnjak na krovu i kad u kući nema kamina ni peći (za centralno grijanje).
+  bool roofChimney = true;
+
   /// Parcela i okolina kuće.
   Site site = Site();
 
@@ -610,7 +613,7 @@ class Plan {
         'version': 3,
         'name': name,
         'roof': roof,
-        'roofStyle': {'type': roofType, 'pitch': roofPitch, 'overhang': roofOverhang, 'color': roofColor, 'turn': roofTurn},
+        'roofStyle': {'type': roofType, 'pitch': roofPitch, 'overhang': roofOverhang, 'color': roofColor, 'turn': roofTurn, if (!roofChimney) 'chimney': false},
         'site': site.toJson(),
         if (section != null) 'section': section!.toJson(),
         'insulation': insulation,
@@ -643,6 +646,7 @@ class Plan {
       if (rs['overhang'] is num) plan.roofOverhang = (rs['overhang'] as num).toDouble().clamp(0, 1.5);
       if (rs['color'] is int) plan.roofColor = rs['color'] as int;
       plan.roofTurn = _b(rs['turn']);
+      plan.roofChimney = rs['chimney'] != false;
     }
     if (j['insulation'] is String) plan.insulation = j['insulation'] as String;
     if (j['climate'] is String) plan.climate = j['climate'] as String;
