@@ -108,7 +108,7 @@ class Engine3D {
     final (topOutlines, _) = c.levelSceneData(plan.levels.length - 1);
     return {
       'projectId': c.projectId,
-      'roof': plan.roof,
+      'roof': plan.roof && !plan.site.isApartment,
       'roofStyle': {
         'type': plan.roofType,
         'pitch': plan.roofPitch,
@@ -156,12 +156,13 @@ class Engine3D {
       'street': s.street,
       'fence': s.fence,
       'fenceH': s.fenceHeight,
-      'env': s.surroundings,
+      'env': s.isApartment ? 'apartment' : s.surroundings,
+      if (s.isApartment) 'floor': s.floor,
       'driveway': s.driveway,
       'neighbors': s.neighbors,
       'flowerbeds': s.flowerbeds,
       'terrace': s.terrace,
-      if (s.slope > 0) ...{
+      if (s.slope > 0 && !s.isApartment) ...{
         'slope': s.slope / 100,
         'down': [c.slopeDown().dx, c.slopeDown().dy],
         'pad': [c.terrainPad()!.left, c.terrainPad()!.top, c.terrainPad()!.right, c.terrainPad()!.bottom],

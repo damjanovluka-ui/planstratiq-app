@@ -683,6 +683,8 @@ class Site {
     this.neighbors = true,
     this.flowerbeds = true,
     this.terrace = true,
+    this.kind = 'house',
+    this.floor = 3,
   });
 
   /// Širina (istok–zapad) i dubina (sjever–jug) parcele u m; 0 = automatski oko kuće.
@@ -717,6 +719,15 @@ class Site {
   /// Popločena terasa iza kuće (ako na parceli već nema terase iz kataloga).
   bool terrace;
 
+  /// Vrsta objekta: 'house' (kuća na parceli) ili 'apartment' (stan u stambenoj zgradi – okolina je uvijek
+  /// zgrada u gradu, bez parcele, ograde i vrta).
+  String kind;
+
+  /// Kat na kojem je stan (1 = prvi kat iznad prizemlja).
+  int floor;
+
+  bool get isApartment => kind == 'apartment';
+
   Map<String, dynamic> toJson() => {
         'width': width,
         'depth': depth,
@@ -732,6 +743,8 @@ class Site {
         if (!neighbors) 'neighbors': false,
         if (!flowerbeds) 'flowerbeds': false,
         if (!terrace) 'terrace': false,
+        if (kind != 'house') 'kind': kind,
+        if (floor != 3) 'floor': floor,
       };
 
   factory Site.fromJson(Map<String, dynamic> j) {
@@ -751,6 +764,8 @@ class Site {
       neighbors: j['neighbors'] != false,
       flowerbeds: j['flowerbeds'] != false,
       terrace: j['terrace'] != false,
+      kind: j['kind'] == 'apartment' ? 'apartment' : 'house',
+      floor: (j['floor'] as num?)?.toInt().clamp(0, 30) ?? 3,
     );
   }
 }

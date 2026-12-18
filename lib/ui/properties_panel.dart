@@ -665,8 +665,44 @@ class PropertiesPanel extends StatelessWidget {
           ),
           SizedBox(width: 48, child: Text(value, textAlign: TextAlign.right, style: AppText.narrow(size: 12.5))),
         ]);
+    final kindChips = [
+      Text('Vrsta objekta', style: AppText.ui(size: 12, color: Pal.muted)),
+      const SizedBox(height: 6),
+      chips([('house', 'Kuća na parceli'), ('apartment', 'Stan u zgradi')], st.kind, (v) => c.updateSite((s) => s.kind = v)),
+      const SizedBox(height: 10),
+    ];
+    if (st.isApartment) {
+      return [
+        const SectionTitle('Zgrada i okolina'),
+        ...kindChips,
+        Row(children: [
+          Expanded(child: Text('Kat', style: AppText.ui(size: 13))),
+          IconButton(
+            tooltip: 'Niže',
+            onPressed: st.floor > 0 ? () => c.updateSite((s) => s.floor = s.floor - 1) : null,
+            icon: const Icon(Icons.remove, size: 18),
+          ),
+          SizedBox(width: 74, child: Text(st.floor == 0 ? 'prizemlje' : '${st.floor}. kat', textAlign: TextAlign.center, style: AppText.narrow(size: 13))),
+          IconButton(
+            tooltip: 'Više',
+            onPressed: st.floor < 20 ? () => c.updateSite((s) => s.floor = s.floor + 1) : null,
+            icon: const Icon(Icons.add, size: 18),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('Ulica je s ove strane stana', style: AppText.ui(size: 12, color: Pal.muted)),
+        const SizedBox(height: 6),
+        chips([('S', 'Dolje (jug)'), ('N', 'Gore (sjever)'), ('E', 'Desno (istok)'), ('W', 'Lijevo (zapad)')], st.street,
+            (v) => c.updateSite((s) => s.street = v)),
+        const SizedBox(height: 8),
+        Text('Stan je dio stambene zgrade u gradu: susjedni stanovi uz bokove, katovi ispod i iznad, a okolo ulice i zgrade. '
+            'Okolina se ne bira – za kuću s vrtom promijeni vrstu objekta.',
+            style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+      ];
+    }
     return [
       const SectionTitle('Parcela i okolina'),
+      ...kindChips,
       Text('Okolina', style: AppText.ui(size: 12, color: Pal.muted)),
       const SizedBox(height: 6),
       chips([('suburb', 'Susjedstvo'), ('countryside', 'Selo'), ('city', 'Grad'), ('none', 'Bez okoline')], st.surroundings,
@@ -906,7 +942,7 @@ class PropertiesPanel extends StatelessWidget {
         const SizedBox(width: 8),
         OutlinedButton(onPressed: () => c.applyToAllWalls(height: c.plan.wallHeight), child: const Text('Na sve')),
       ]),
-      ..._roof(),
+      if (!c.plan.site.isApartment) ..._roof(),
       ..._facade(),
       ..._site(),
       if (c.plan.image != null) ...[

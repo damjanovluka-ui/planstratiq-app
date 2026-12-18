@@ -4099,6 +4099,8 @@ class Engine {
     }
     for (const c of this.ceilings) c.visible = this.mode === 'walk' && !hiddenAbove ? true : this.mode === 'walk';
     for (const r of this.roofs) r.visible = this.mode !== 'third' && !hiddenAbove;
+    // katovi zgrade iznad stana: izvana samo kad se prikazuju sve etaže, u šetnji uvijek
+    if (this.aptUpper) this.aptUpper.visible = this.mode === 'walk' || (this.mode === 'orbit' && !!this.showAll);
     // podrum se izvana ne vidi ispod trave: tlo se tada sakrije, a razina terena ostane kao prozirna ploha
     if (this.ground) this.ground.visible = !(this.mode === 'orbit' && this.fy < -0.1);
     if (!this.groundGhost && this.ground) {
@@ -5011,8 +5013,148 @@ class Engine {
     }
   }
 
+  /// Stambena zgrada oko stana: katovi ispod (s ulazom i izlozima u prizemlju), susjedni stanovi uz bokove i straga
+  /// na istom katu, katovi iznad s ravnim krovom. Pročelja imaju prozore, klupčice i balkone (instancirano).
+  /// Stan je na ±0, tlo je H0 niže. Katovi iznad skrivaju se u presjeku (kao krov).
+  _aptBuilding(site, toW, ang, A, H0, ff) {
+    const { ha0, ha1, hB, hF, fa0, fa1, fo0, rs } = A;
+    const wallH = this.plan?.wallHeight || 2.6;
+    const B = new THREE.Group();
+    this.world.add(B);
+    const up = new THREE.Group();
+    this.world.add(up);
+    this.aptUpper = up;
+    const wallM = this._facade ? facadeMat(this._facade.hi, this._facade.hiColor) : mat(0xe6e0d4, { tex: 'plaster', roughness: 0.95 });
+    const baseM = mat(0x8d8a84, { tex: 'stone', roughness: 0.9 });
+    const slabM = mat(0xd9d5cc, { roughness: 0.85 });
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang);
+    const blk = (A0, A1, O0, O1, y0, y1, m, parent = B) => {
+      if (A1 - A0 < 0.05 || O1 - O0 < 0.05 || y1 - y0 < 0.02) return;
+      const w = A1 - A0, d = O1 - O0, h = y1 - y0;
+      const geo = new THREE.BoxGeometry(w, h, d);
+      scaleBoxUV(geo, w, h, d);
+      const o = new THREE.Mesh(geo, m);
+      const c = toW((A0 + A1) / 2, (O0 + O1) / 2);
+      o.position.set(c.x, (y0 + y1) / 2, c.z);
+      o.quaternion.copy(q);
+      o.castShadow = o.receiveShadow = true;
+      parent.add(o);
+    };
+    const nAbove = Math.max(1, 2 + Math.floor(rs() * 3));
+    const topY = wallH + 0.3 + nAbove * ff - 0.3;
+    // masa zgrade
+    blk(fa0, fa1, fo0, hF, -H0, -0.04, wallM);
+    blk(fa0 - 0.05, fa1 + 0.05, fo0 - 0.05, hF + 0.05, -H0, -H0 + 0.6, baseM);
+    blk(fa0, ha0, fo0, hF, -0.04, wallH + 0.3, wallM);
+    blk(ha1, fa1, fo0, hF, -0.04, wallH + 0.3, wallM);
+    blk(ha0, ha1, fo0, hB, -0.04, wallH + 0.3, wallM);
+    blk(fa0, fa1, fo0, hF, wallH + 0.3, topY, wallM, up);
+    // ravni krov s atikom, strojarnica dizala
+    const par = mat(0xcfcac0, { roughness: 0.8 });
+    blk(fa0, fa1, fo0, hF, topY, topY + 0.05, mat(0x6a6a68, { roughness: 1 }), up);
+    blk(fa0 - 0.1, fa1 + 0.1, hF - 0.25, hF + 0.1, topY, topY + 0.9, par, up);
+    blk(fa0 - 0.1, fa1 + 0.1, fo0 - 0.1, fo0 + 0.25, topY, topY + 0.9, par, up);
+    blk(fa0 - 0.1, fa0 + 0.25, fo0, hF, topY, topY + 0.9, par, up);
+    blk(fa1 - 0.25, fa1 + 0.1, fo0, hF, topY, topY + 0.9, par, up);
+    const mid = (fa0 + fa1) / 2;
+    blk(mid - 1.8, mid + 1.8, fo0 + 1.5, fo0 + 5, topY, topY + 2.6, wallM, up);
+    // pojas međukatne ploče oko stana
+    blk(fa0 - 0.06, fa1 + 0.06, fo0 - 0.06, hF + 0.06, -0.3, -0.04, slabM);
+    // prozori, klupčice i balkoni
+    const parts = {};
+    const dummy = new THREE.Object3D();
+    const put = (key, a, o, y, rot, sx, sy, sz, upper) => {
+      const c = toW(a, o);
+      dummy.position.set(c.x, y, c.z);
+      dummy.rotation.set(0, rot, 0);
+      dummy.scale.set(sx, sy, sz);
+      dummy.updateMatrix();
+      const k = key + (upper ? '_u' : '');
+      (parts[k] || (parts[k] = [])).push(dummy.matrix.clone());
+    };
+    const lit = () => { const x = rs(); return x < 0.2 ? 'glassLit' : x < 0.28 ? 'glassLit2' : 'glassDark'; };
+    // lice: [smjer normale u (a,o), raspon uzduž, položaj lica]
+    const faces = [
+      { n: [0, 1], from: fa0, to: fa1, at: hF, front: true },
+      { n: [0, -1], from: fa0, to: fa1, at: fo0 },
+      { n: [-1, 0], from: fo0, to: hF, at: fa0 },
+      { n: [1, 0], from: fo0, to: hF, at: fa1 },
+    ];
+    const nFloorsBelow = Math.max(0, Math.round((H0 - 0.6) / ff));
+    for (const F of faces) {
+      const wv = toW(F.n[0], F.n[1]);
+      const rot = Math.atan2(wv.x, wv.z);
+      const step = 2.9;
+      const len = F.to - F.from;
+      const nCol = Math.max(1, Math.floor((len - 1.2) / step));
+      const off = (len - (nCol - 1) * step) / 2;
+      const pos = (t, out) => (F.n[0] === 0 ? [F.from + t, F.at + F.n[1] * out] : [F.at + F.n[0] * out, F.from + t]);
+      for (let i = 0; i < nCol; i++) {
+        const t = off + i * step;
+        const [ta] = F.n[0] === 0 ? [F.from + t] : [null];
+        // na katu stana nema prozora susjeda preko samog stana
+        const overApt = F.n[0] === 0 && ta > ha0 - 0.6 && ta < ha1 + 0.6;
+        const levels = [];
+        for (let k = 0; k < nFloorsBelow; k++) levels.push({ y: -H0 + 0.6 + k * ff, upper: false, ground: k === 0 });
+        if (!(overApt && (F.front || hB - fo0 < 0.3))) levels.push({ y: 0, upper: false, same: true });
+        for (let k = 0; k < nAbove; k++) levels.push({ y: wallH + 0.3 + k * ff, upper: true });
+        for (const L of levels) {
+          if (L.ground && F.front) {
+            // prizemlje prema ulici: ulaz u sredini, ostalo izlozi
+            const [a, o] = pos(t, 0.05);
+            if (Math.abs(F.from + t - mid) < step * 0.6) {
+              put('door', a, o, L.y + 1.2, rot, 1.8, 2.4, 0.08);
+              const [ca, co] = pos(t, 0.8);
+              put('canopy', ca, co, L.y + 2.6, rot, 2.6, 0.1, 1.5);
+            } else {
+              put('shop', a, o, L.y + 1.4, rot, step - 0.5, 2.3, 0.05);
+              put('frame', ...pos(t, 0.02), L.y + 1.4, rot, step - 0.36, 2.44, 0.06);
+            }
+            continue;
+          }
+          const y = L.y + 1.45;
+          put('frame', ...pos(t, 0.02), y, rot, 1.44, 1.59, 0.07, L.upper);
+          put(lit(), ...pos(t, 0.05), y, rot, 1.3, 1.45, 0.04, L.upper);
+          put('sill', ...pos(t, 0.1), y - 0.8, rot, 1.55, 0.05, 0.22, L.upper);
+          if (F.front && !L.ground && i % 2 === 1 && !(L.same && overApt)) {
+            put('balc', ...pos(t, 0.7), L.y - 0.02, rot, step - 0.3, 0.16, 1.4, L.upper);
+            put('rail', ...pos(t, 1.38), L.y + 0.5, rot, step - 0.3, 1.0, 0.03, L.upper);
+          }
+        }
+      }
+    }
+    const glassLit = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffcf8f, emissiveIntensity: 0 });
+    const glassLit2 = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xdfe8ff, emissiveIntensity: 0 });
+    const shop = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.06, metalness: 0.5, emissive: 0xfff0d8, emissiveIntensity: 0 });
+    this.nightMats.push({ m: glassLit, e: 0.85 }, { m: glassLit2, e: 0.6 }, { m: shop, e: 1.4 });
+    const M = {
+      frame: mat(0xf2f0ec, { roughness: 0.5 }),
+      sill: mat(0xd8d4cc, { roughness: 0.7 }),
+      glassDark: new THREE.MeshStandardMaterial({ color: 0x3d5160, roughness: 0.06, metalness: 0.55 }),
+      glassLit,
+      glassLit2,
+      shop,
+      door: mat(0x3a3f44, { roughness: 0.3, metalness: 0.4 }),
+      canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
+      balc: mat(0xd0ccc4, { tex: 'concrete', roughness: 0.9 }),
+      rail: new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
+    };
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    for (const [k, list] of Object.entries(parts)) {
+      const upper = k.endsWith('_u');
+      const im = new THREE.InstancedMesh(unit, M[upper ? k.slice(0, -2) : k], list.length);
+      list.forEach((m4, i) => im.setMatrixAt(i, m4));
+      im.castShadow = !/^(rail|glass|shop)/.test(k);
+      im.receiveShadow = true;
+      im.frustumCulled = false;
+      (upper ? up : B).add(im);
+    }
+  }
+
   _buildSite(site, seedKey, groundItems) {
     this.siteGroup = null;
+    this.aptUpper = null;
+    this._aptH0 = 0;
     this.padGroup = null;
     if (!site || !site.slope) this._terrain(site || {}, null);
     this.nightMats = [];
@@ -5029,10 +5171,21 @@ class Engine {
     const toW = (a, o) => ({ x: T[0] * a + N[0] * o, z: T[1] * a + N[1] * o });
     const toA = (x, z) => ({ a: T[0] * x + T[1] * z, o: N[0] * x + N[1] * z });
     const corners = [toA(x0, y0), toA(x1, y0), toA(x1, y1), toA(x0, y1)];
-    const a0 = Math.min(...corners.map((c) => c.a)), a1 = Math.max(...corners.map((c) => c.a));
-    const oB = Math.min(...corners.map((c) => c.o)), e = Math.max(...corners.map((c) => c.o));
+    let a0 = Math.min(...corners.map((c) => c.a)), a1 = Math.max(...corners.map((c) => c.a));
+    let oB = Math.min(...corners.map((c) => c.o)), e = Math.max(...corners.map((c) => c.o));
     const hb = site.house;
     const hc = [toA(hb[0], hb[1]), toA(hb[2], hb[1]), toA(hb[2], hb[3]), toA(hb[0], hb[3])];
+    // stan u zgradi: okolina je uvijek grad, a „parcela” je tlocrt stambene zgrade oko stana
+    const apt = site.env === 'apartment';
+    let aptInfo = null;
+    if (apt) {
+      const ha0 = Math.min(...hc.map((c) => c.a)), ha1 = Math.max(...hc.map((c) => c.a));
+      const hB = Math.min(...hc.map((c) => c.o)), hF = Math.max(...hc.map((c) => c.o));
+      const rs = rnd(Array.from(String(seedKey || 'p')).reduce((h, ch) => (h * 37 + ch.charCodeAt(0)) >>> 0, 11));
+      const fa0 = ha0 - 9 - rs() * 5, fa1 = ha1 + 9 + rs() * 5, fo0 = Math.min(hB, hF - 12.5);
+      aptInfo = { ha0, ha1, hB, hF, fa0, fa1, fo0, rs };
+      a0 = fa0 - 3; a1 = fa1 + 3; oB = fo0 - 5; e = hF + 4;
+    }
     const hFront = Math.max(...hc.map((c) => c.o));
     const hMid = (Math.min(...hc.map((c) => c.a)) + Math.max(...hc.map((c) => c.a))) / 2;
     const door = site.door ? toA(site.door[0], site.door[1]) : null;
@@ -5056,7 +5209,7 @@ class Engine {
       G.add(msh);
       return msh;
     };
-    const env = site.env || 'suburb';
+    const env = apt ? 'city' : site.env || 'suburb';
     const meadow = env === 'city' ? 0x9aa58a : 0xb4b090;
     this.ground.material = env === 'city' ? mat(0xb3afa6, { tex: 'paving', roughness: 0.95 }) : detailGround(mat(env === 'none' ? 0xa9bb92 : meadow, { tex: 'grass', roughness: 1 }), 1);
     if (env === 'city') {
@@ -5067,8 +5220,17 @@ class Engine {
       for (let o = oB + 0.5; o < e - 2.5; o += 2.6) slab(a1 + 5.2, a1 + 10, o, o + 0.1, 0.006, 0.002, mat(0xf0f0ee, { roughness: 0.6 }), false);
     }
 
+    if (apt) {
+      const ff = (this.plan?.wallHeight || 2.6) + 0.3;
+      const H0 = site.floor > 0 ? 0.6 + site.floor * ff : 0.6;
+      G.position.y = -H0;
+      this._aptH0 = H0;
+      this._aptBuilding(site, toW, ang, aptInfo, H0, ff);
+      // pločnik ispred ulaza u zgradu
+      slab(a0, a1, aptInfo.hF, e, -0.01, 0.12, mat(0xc9c5bc, { tex: 'paving', roughness: 0.9 }));
+    }
     // travnjak parcele
-    slab(a0, a1, oB, e, -0.012, 0.01, detailGround(mat(0x84a35c, { tex: 'lawn', roughness: 1 }), 0.55));
+    if (!apt) slab(a0, a1, oB, e, -0.012, 0.01, detailGround(mat(0x84a35c, { tex: 'lawn', roughness: 1 }), 0.55));
     // pločnik, rubnjak, cesta, pločnik preko
     const L = 400;
     const walk = mat(0xc9c5bc, { tex: 'paving', roughness: 0.9 });
@@ -5092,7 +5254,7 @@ class Engine {
       slab(-L, L, e + 9.3, e + 11.3, -0.01, 0.12, walk);
     }
     // prilaz od ulice do kuće (do ulaznih vrata, ako ih ima)
-    if (site.driveway) {
+    if (site.driveway && !apt) {
       const dA = door ? door.a : gateA;
       const end = door ? door.o + 0.15 : hFront;
       if (end < e) {
@@ -5111,7 +5273,7 @@ class Engine {
 
     // površine popločenog prilaza i staze (na njima nema trave)
     const paved = [];
-    if (site.driveway) {
+    if (site.driveway && !apt) {
       const dA = door ? door.a : gateA;
       const end = door ? door.o + 0.15 : hFront;
       if (end < e) {
@@ -5120,11 +5282,13 @@ class Engine {
         if (end < e - 6) paved.push([dA - 0.6, dA + 0.6, end, e - 6]);
       }
     }
-    paved.push(...this._houseGarden(G, toW, toA, hc, door, slab, paved, groundItems, site, r));
-    this._lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, groundItems, Math.floor(r() * 1000), site.fence && site.fence !== 'none');
+    if (!apt) {
+      paved.push(...this._houseGarden(G, toW, toA, hc, door, slab, paved, groundItems, site, r));
+      this._lawnDetail(G, toW, toA, a0, a1, oB, e, hb, paved, groundItems, Math.floor(r() * 1000), site.fence && site.fence !== 'none');
+    }
 
     // ograda po rubu parcele (s ulazom na strani ulice)
-    if (site.fence && site.fence !== 'none') {
+    if (site.fence && site.fence !== 'none' && !apt) {
       const fh = clamp(site.fenceH || 1.2, 0.4, 2.2);
       const edges = [
         [[a0, e], [gateA - 2.2, e]],
@@ -5518,7 +5682,8 @@ class Engine {
     const ground = this.ground;
     ground.matrixAutoUpdate = false;
     if (!k || !site.pad) {
-      ground.matrix.makeTranslation(0, -0.01, 0);
+      ground.matrix.makeTranslation(0, -0.01 - (this._aptH0 || 0), 0);
+      ground.matrixWorldNeedsUpdate = true;
       ground.material = ground.material.userData?.padSrc || ground.material;
       return;
     }

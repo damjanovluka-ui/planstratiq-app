@@ -1591,7 +1591,7 @@ class PlanController extends ChangeNotifier {
 
   /// Visina terena u točki (m iznad ±0): na zaravni 0, izvan nje nagnuta ravnina.
   double terrainAt(Offset p) {
-    final k = plan.site.slope / 100;
+    final k = plan.site.isApartment ? 0.0 : plan.site.slope / 100;
     if (k <= 0) return 0;
     final pad = terrainPad();
     if (pad == null || pad.contains(p)) return 0;
@@ -1860,7 +1860,7 @@ class PlanController extends ChangeNotifier {
 
   /// Krov nad najvišom etažom (isti kao u 3D-u).
   RoofShape? get roofShape {
-    if (!plan.roof) return null;
+    if (!plan.roof || plan.site.isApartment) return null;
     if (_roof == null || _roofRev != revision) {
       final (outs, _) = levelSceneData(plan.levels.length - 1);
       _roof = RoofShape.build(outs, type: plan.roofType, pitch: plan.roofPitch, overhang: plan.roofOverhang, turn: plan.roofTurn);

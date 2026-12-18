@@ -870,7 +870,7 @@ class PlanEditorState extends State<PlanEditor> {
           guides: guides,
           walker: c.walker.value,
           dropGhost: dropGhost,
-          site: plan.site.surroundings == 'none' && plan.site.fence == 'none' ? null : c.siteRect(),
+          site: plan.site.isApartment || (plan.site.surroundings == 'none' && plan.site.fence == 'none') ? null : c.siteRect(),
           issues: c.showIssues ? c.issues : const [],
           ceilingAt: c.isAttic ? c.ceilingAt : null,
           usableArea: c.isAttic ? c.usableArea : null,

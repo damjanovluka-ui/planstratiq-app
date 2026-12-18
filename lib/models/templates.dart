@@ -169,6 +169,10 @@ void buildHouse(PlanController c) {
 
 void buildApartment(PlanController c) {
   c.plan.wallHeight = 2.6;
+  c.plan.site
+    ..kind = 'apartment'
+    ..floor = 3
+    ..surroundings = 'city';
   void room(double l, double t, double r, double b, String name, String floor) =>
       c.addRoomRect(Rect.fromLTRB(l, t, r, b), name: name, floor: floor);
   room(0, 0, 6, 4.2, 'Dnevni boravak s kuhinjom', 'parket_hrast');
