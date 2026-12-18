@@ -3307,7 +3307,7 @@ class Engine {
     if (this.seated && this.avatar) this.avatar.root.rotation.set(0, 0, 0);
     this.seated = null;
     if (mode === this.mode) return;
-    queueMicrotask(() => this._applyNight());
+    queueMicrotask(() => { this._applyNight(); this._occlusion(); });
     if (this.mode === 'orbit') this.savedOrbit = { pos: this.camera.position.clone(), target: this.orbit.target.clone() };
     if (this.fpv.isLocked) this.fpv.unlock();
     this.keys.clear();
@@ -4765,7 +4765,9 @@ class Engine {
     const accentCols = [0x8a5a44, 0x5e7a8a, 0x6f7f68, 0xa8704a, 0x3f4347];
     const litKey = () => { const x = r(); return x < 0.2 ? 'glassLit' : x < 0.29 ? 'glassLit2' : x < 0.36 ? 'glassLit3' : 'glassDark'; };
     const beacons = [];
+    const bReg = [];
     for (const [ba, bo, bw, bd] of blocks) {
+      const snap = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.length]));
       const kind = r() < 0.45 ? 'classic' : r() < 0.8 ? 'modern' : 'tower';
       const floors = kind === 'classic' ? 4 + Math.floor(r() * 2) : kind === 'modern' ? 5 + Math.floor(r() * 3) : 9 + Math.floor(r() * 4);
       const fh = 3.0, gh = 3.8, H = gh + (floors - 1) * fh;
@@ -4833,15 +4835,23 @@ class Engine {
           // katovi
           for (let f = 1; f < floors; f++) {
             const y = gh + (f - 1) * fh + 1.55;
+            const fl = gh + (f - 1) * fh; // pod kata
+            if (balc && nx === 0 && i % 2 === 0) {
+              // balkon: balkonska vrata do poda, ploča, puna ograda s rukohvatom i bočne stranice
+              const bw = step - 0.4;
+              place('frame', t, fl + 1.2, 0.03, 1.14, 2.4, 0.08);
+              place(litKey(), t, fl + 1.18, 0.06, 1.0, 2.25, 0.04);
+              place('balcSlab', t, fl - 0.08, 0.7, bw, 0.16, 1.4);
+              place('balcRail', t, fl + 0.55, 1.37, bw, 0.95, 0.06);
+              place('hand', t, fl + 1.05, 1.37, bw + 0.04, 0.05, 0.09);
+              for (const sd of [-1, 1]) place('balcRail', t + sd * (bw / 2 - 0.03), fl + 0.55, 0.7, 0.06, 0.95, 1.34);
+              continue;
+            }
             place('frame', t, y, 0.03, winW + 0.14, winH + 0.14, 0.08);
             place(litKey(), t, y, 0.06, winW, winH, 0.04);
             place('mullion', t, y, 0.085, 0.06, winH, 0.04);
             place('sill', t, y - winH / 2 - 0.07, 0.1, winW + 0.25, 0.05, 0.22);
             if (kind === 'classic') place('lintel', t, y + winH / 2 + 0.12, 0.05, winW + 0.3, 0.14, 0.08);
-            if (balc && (nx === 0) && i % 2 === 0 && f < floors) {
-              place('balcSlab', t, y - 0.95, 0.7, step - 0.4, 0.15, 1.4);
-              place('balcRail', t, y - 0.45, 1.38, step - 0.4, 1.0, 0.03);
-            }
           }
         }
       }
@@ -4957,6 +4967,7 @@ class Engine {
       pv.position.y = 0.0;
       pv.receiveShadow = true;
       grp.add(pv);
+      bReg.push({ obj: grp, collide: true, ranges: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [snap[k] || 0, v.length]])) });
     }
     // instancirani dijelovi
     const glassLit = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffcf8f, emissiveIntensity: 0 });
@@ -4991,18 +5002,20 @@ class Engine {
       canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
       awning: mat(0xa83a32, { roughness: 0.9 }),
       balcSlab: mat(0xd0ccc4, { tex: 'concrete', roughness: 0.9 }),
-      balcRail: new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
+      balcRail: mat(0xe9e6df, { tex: 'plaster', roughness: 0.85 }),
+      hand: mat(0x4a4f54, { metalness: 0.5, roughness: 0.4 }),
     };
     const unit = new THREE.BoxGeometry(1, 1, 1);
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (const [k, list] of Object.entries(parts)) {
       const im = new THREE.InstancedMesh(k === 'spill' ? flat : unit, M[k], list.length);
       list.forEach((m4, i) => im.setMatrixAt(i, m4));
-      im.castShadow = !/^(balcRail|glass|shop|spill)/.test(k);
+      im.castShadow = !/^(glass|shop|spill)/.test(k);
       if (k === 'spill') { im.castShadow = im.receiveShadow = false; im.renderOrder = 2; im.userData.noAO = true; }
       im.receiveShadow = true;
       im.frustumCulled = false;
       im.userData.cityPart = k;
+      for (const B of bReg) if (B.ranges[k] && B.ranges[k][1] > B.ranges[k][0]) (B.inst ||= []).push([im, B.ranges[k][0], B.ranges[k][1]]);
       if (k === 'awning') {
         const cc = new THREE.Color();
         const pal = [0xa83a32, 0x2f5a8a, 0x3f6b3a, 0xd9b25a, 0x5a5a5a];
@@ -5011,6 +5024,7 @@ class Engine {
       }
       G.add(im);
     }
+    if (this.occl) this.occl.push(...bReg);
   }
 
   /// Stambena zgrada oko stana: katovi ispod (s ulazom i izlozima u prizemlju), susjedni stanovi uz bokove i straga
@@ -5113,13 +5127,20 @@ class Engine {
             continue;
           }
           const y = L.y + 1.45;
+          if (F.front && !L.ground && i % 2 === 1 && !(L.same && overApt)) {
+            // balkon s balkonskim vratima, punom ogradom, rukohvatom i bočnim stranicama
+            const bw = step - 0.3;
+            put('frame', ...pos(t, 0.02), L.y + 1.2, rot, 1.14, 2.4, 0.07, L.upper);
+            put(lit(), ...pos(t, 0.05), L.y + 1.18, rot, 1.0, 2.25, 0.04, L.upper);
+            put('balc', ...pos(t, 0.7), L.y - 0.1, rot, bw, 0.16, 1.4, L.upper);
+            put('rail', ...pos(t, 1.37), L.y + 0.5, rot, bw, 0.95, 0.06, L.upper);
+            put('hand', ...pos(t, 1.37), L.y + 1.0, rot, bw + 0.04, 0.05, 0.09, L.upper);
+            for (const sd of [-1, 1]) put('rail', ...pos(t + sd * (bw / 2 - 0.03), 0.7), L.y + 0.5, rot, 0.06, 0.95, 1.34, L.upper);
+            continue;
+          }
           put('frame', ...pos(t, 0.02), y, rot, 1.44, 1.59, 0.07, L.upper);
           put(lit(), ...pos(t, 0.05), y, rot, 1.3, 1.45, 0.04, L.upper);
           put('sill', ...pos(t, 0.1), y - 0.8, rot, 1.55, 0.05, 0.22, L.upper);
-          if (F.front && !L.ground && i % 2 === 1 && !(L.same && overApt)) {
-            put('balc', ...pos(t, 0.7), L.y - 0.02, rot, step - 0.3, 0.16, 1.4, L.upper);
-            put('rail', ...pos(t, 1.38), L.y + 0.5, rot, step - 0.3, 1.0, 0.03, L.upper);
-          }
         }
       }
     }
@@ -5137,21 +5158,119 @@ class Engine {
       door: mat(0x3a3f44, { roughness: 0.3, metalness: 0.4 }),
       canopy: mat(0x555a5e, { metalness: 0.4, roughness: 0.4 }),
       balc: mat(0xd0ccc4, { tex: 'concrete', roughness: 0.9 }),
-      rail: new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
+      rail: mat(0xe9e6df, { tex: 'plaster', roughness: 0.85 }),
+      hand: mat(0x4a4f54, { metalness: 0.5, roughness: 0.4 }),
     };
     const unit = new THREE.BoxGeometry(1, 1, 1);
     for (const [k, list] of Object.entries(parts)) {
       const upper = k.endsWith('_u');
       const im = new THREE.InstancedMesh(unit, M[upper ? k.slice(0, -2) : k], list.length);
       list.forEach((m4, i) => im.setMatrixAt(i, m4));
-      im.castShadow = !/^(rail|glass|shop)/.test(k);
+      im.castShadow = !/^(glass|shop)/.test(k);
       im.receiveShadow = true;
       im.frustumCulled = false;
       (upper ? up : B).add(im);
     }
   }
 
+  /// Zaklanjanje u pogledu izvana: sve što stoji između kamere i kuće (susjedne zgrade, drveće, visoki objekti
+  /// u dvorištu) privremeno nestane, a kamera ne može ući u susjednu zgradu – zaustavi se ispred nje.
+  _occlusion() {
+    const list = this.occl || [];
+    const orbit = this.mode === 'orbit';
+    const cam = this.camera.position, tgt = this.orbit.target;
+    // visoki objekti u dvorištu (biljke, pergole, suncobrani…) – kutije se računaju svaki put (mogu se pomicati)
+    const hb = this._bounds(true);
+    const items = [];
+    if (orbit) for (const g of this.itemGroups.values()) {
+      if (!g.visible && !g.userData._occHidden) continue;
+      const p = g.position;
+      if (p.x > hb.min.x - 0.3 && p.x < hb.max.x + 0.3 && p.z > hb.min.z - 0.3 && p.z < hb.max.z + 0.3) continue;
+      if (!g.parent) continue;
+      const b = (g.userData._occBox ||= new THREE.Box3());
+      if (!g.userData._occStatic || this._occFrame % 30 === 0) {
+        const vis = g.visible;
+        g.visible = true;
+        b.setFromObject(g);
+        g.visible = vis;
+      }
+      if (b.max.y - b.min.y < 1.3) continue;
+      items.push({ kind: 'item', obj: g, box: b });
+    }
+    this._occFrame = (this._occFrame || 0) + 1;
+    const all = list.concat(items);
+    if (!orbit) {
+      for (const E of all) this._occSet(E, false);
+      return;
+    }
+    // sudar kamere sa zgradama
+    const tmp = new THREE.Vector3(), ray = this._occRay || (this._occRay = new THREE.Ray());
+    for (const E of list) {
+      if (!E.collide) continue;
+      const b = E.big || (E.big = E.box.clone().expandByScalar(0.4));
+      if (!b.containsPoint(cam) || b.containsPoint(tgt)) continue;
+      const dir = tmp.copy(cam).sub(tgt);
+      const len = dir.length();
+      ray.set(tgt, dir.normalize());
+      const hit = ray.intersectBox(b, new THREE.Vector3());
+      if (hit) {
+        const d = Math.max(0.5, hit.distanceTo(tgt) - 0.3);
+        cam.copy(tgt).addScaledVector(ray.direction, Math.min(d, len));
+      }
+    }
+    // zrake od kamere prema kući (središte i uglovi na dvije visine)
+    const top = Math.max(hb.max.y, 2.6) + 0.5;
+    const pts = [tgt.clone()];
+    for (const x of [hb.min.x, hb.max.x]) for (const z of [hb.min.z, hb.max.z]) for (const y of [0.4, top]) pts.push(new THREE.Vector3(x, y, z));
+    const segs = pts.map((P) => {
+      const d = P.clone().sub(cam);
+      const L = d.length();
+      return { r: new THREE.Ray(cam.clone(), d.normalize()), L };
+    });
+    const hit = new THREE.Vector3();
+    for (const E of all) {
+      const b = E.box;
+      let hide = false;
+      if (!b.containsPoint(tgt)) {
+        if (b.containsPoint(cam)) hide = true;
+        else for (const S of segs) {
+          if (S.r.intersectBox(b, hit) && hit.distanceTo(cam) < S.L - 0.4) { hide = true; break; }
+        }
+      }
+      this._occSet(E, hide);
+    }
+  }
+
+  _occSet(E, hide) {
+    if (!!E.hidden === hide) return;
+    E.hidden = hide;
+    if (E.kind === 'item') {
+      E.obj.visible = !hide;
+      E.obj.userData._occHidden = hide;
+      return;
+    }
+    if (E.obj) E.obj.visible = !hide;
+    for (const [im, i0, i1, orig] of E.inst || []) {
+      const a = im.instanceMatrix.array;
+      if (hide) a.fill(0, i0 * 16, i1 * 16);
+      else a.set(orig, i0 * 16);
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /// Kutije zaklanjanja za zgrade i drveće okoline (u svjetskim koordinatama, nakon izgradnje okoline).
+  _collectOccluders(G) {
+    G.updateMatrixWorld(true);
+    for (const E of this.occl || []) {
+      if (E.obj && !E.box) E.box = new THREE.Box3().setFromObject(E.obj);
+      if (E.local) E.box = E.local.clone().translate(G.position);
+      for (const I of E.inst || []) if (!I[3]) I[3] = I[0].instanceMatrix.array.slice(I[1] * 16, I[2] * 16);
+    }
+  }
+
   _buildSite(site, seedKey, groundItems) {
+    for (const E of this.occl || []) this._occSet(E, false);
+    this.occl = [];
     this.siteGroup = null;
     this.aptUpper = null;
     this._aptH0 = 0;
@@ -5535,6 +5654,7 @@ class Engine {
     };
     this._landscape(G, cx, cz, Math.floor(r() * 1000), env, keepOut);
     this._terrain(site, G);
+    this._collectOccluders(G);
     this._applyNight();
   }
 
@@ -6202,6 +6322,7 @@ class Engine {
       const to = env === 'suburb' ? (h.across ? h.front + dep - 2.5 : h.front - dep + 2.5) : h.across ? h.front + setback + d + 3 + r() * 6 : h.front - setback - d - 3 - r() * 6;
       if (free(ta, to)) trees.push([ta, to, 0.8 + r() * 0.6, r()]);
     }
+    this.occl.push({ obj: grp, collide: true });
     const yard = env === 'suburb' ? this._suburbYard(G, grp, h, w, d, H, am, oc, streetZ, toW, r, roofC, walls, xAt(doorI), setback, trees, free) : null;
     if (env === 'countryside') this._farmstead(G, grp, h, w, d, am, oc, streetZ, toW, r, trees, free);
     // živica uz ulicu
@@ -6256,6 +6377,7 @@ class Engine {
           m.setMatrixAt(i, m4);
           if (k !== 'w') m.setColorAt(i, col);
         }
+        if (this.occl) this.occl.push({ local: new THREE.Box3(new THREE.Vector3(t.x - w * 0.45, 0, t.z - w * 0.45), new THREE.Vector3(t.x + w * 0.45, s * 1.05, t.z + w * 0.45)), inst: meshes.map(([, m]) => [m, i, i + 1]) });
       });
       for (const [, m] of meshes) {
         m.castShadow = true;
@@ -6495,12 +6617,29 @@ class Engine {
           for (const [q, dir] of [[a, 1], [b, -1]]) {
             if (pipes > 8) break;
             const tx = (b[0] - a[0]) / len, ty = (b[1] - a[1]) / len;
-            const qq = [q[0] + tx * dir * 0.35, q[1] + ty * dir * 0.35];
-            const top = off(qq, 0.07), wall = off(qq, -ov + 0.08);
-            const T0 = new THREE.Vector3(top.x, y - 0.05, top.z);
-            const W0 = new THREE.Vector3(wall.x, y - 0.45, wall.z);
-            tube(T0, W0, 0.045);
-            tube(W0, new THREE.Vector3(wall.x, -maxH + 0.05, wall.z), 0.045);
+            // cijev ide uz ugao zida: od kraja strehe se odmakne za prepust (do ugla) i još malo prema zidu
+            const k = Math.min(ov + 0.15, len / 2 - 0.2);
+            const qq = [q[0] + tx * dir * k, q[1] + ty * dir * k];
+            const top = off(qq, 0.07), wall = off(qq, -ov + 0.07);
+            // izljev ispod oluka, koljeno od 45° prema zidu, pa okomito do tla uz zid (s obujmicama)
+            const T0 = new THREE.Vector3(top.x, y - 0.04, top.z);
+            const T1 = new THREE.Vector3(top.x, y - 0.18, top.z);
+            const hd = Math.hypot(wall.x - top.x, wall.z - top.z);
+            const W0 = new THREE.Vector3(wall.x, y - 0.18 - hd, wall.z);
+            const Gd = new THREE.Vector3(wall.x, -maxH + 0.05, wall.z);
+            tube(T0, T1, 0.045);
+            tube(T1, W0, 0.045);
+            tube(W0, Gd, 0.045);
+            for (const P of [T1, W0]) {
+              const el = new THREE.Mesh(new THREE.SphereGeometry(0.047, 10, 8), gutMat);
+              el.position.copy(P);
+              g.add(el);
+            }
+            for (let yy = W0.y - 0.6; yy > Gd.y + 0.6; yy -= 1.4) {
+              const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), gutMat);
+              cl.position.set(wall.x, yy, wall.z);
+              g.add(cl);
+            }
             const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.15, 10), gutMat);
             shoe.position.set(wall.x, -maxH + 0.12, wall.z);
             g.add(shoe);
@@ -7669,6 +7808,7 @@ class Engine {
       this._orbitKeys(dt);
       this.orbit.update();
       this._clampOrbit();
+      this._occlusion();
       this.indoor.intensity = 0;
       this.ambient.intensity = 0;
     }

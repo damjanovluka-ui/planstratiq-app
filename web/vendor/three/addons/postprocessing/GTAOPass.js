@@ -1,4 +1,5 @@
 import {
+	DoubleSide,
 	AddEquation,
 	Color,
 	CustomBlending,
@@ -69,6 +70,7 @@ class GTAOPass extends Pass {
 
 		this.normalMaterial = new MeshNormalMaterial();
 		this.normalMaterial.blending = NoBlending;
+		this.normalMaterial.side = DoubleSide; // Planstratiq: i dvostrane plohe (fasada, zabati) moraju zakloniti unutrašnjost
 
 		this.pdMaterial = new ShaderMaterial( {
 			defines: Object.assign( {}, PoissonDenoiseShader.defines ),
