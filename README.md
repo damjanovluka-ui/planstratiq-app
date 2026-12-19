@@ -112,6 +112,7 @@ kroz svoj budući dom u 3D-u. Radi u pregledniku, bez instalacije.
 
 **Sunce, pogled i krov**
 - **Lokacija i sunce** (Svojstva → Lokacija i sunce): upiši adresu (OpenStreetMap) ili uzmi trenutnu lokaciju, odredi gdje je sjever na tlocrtu (strelica u kutu tlocrta). Sunce u 3D-u tada ima stvarni položaj za to mjesto, datum i sat (NOAA, ljetno vrijeme): u panelu sunca bira se sat i datum (Zima, Proljeće, Ljeto, Jesen, Danas), vide se izlazak, zalazak, duljina dana te visina i strana sunca, a gumb ▶ pusti cijeli dan od izlaska do zalaska da se vidi kako se sjene pomiču.
+- **Osunčanost prostorija** (Pregled): za svaku prostoriju sati izravnog sunca kroz prozore i balkonska vrata 21. prosinca, 21. lipnja i danas, strane svijeta prozora (S, SI, I, JI, J, JZ, Z, SZ) i razdoblje kad sunce ulazi; bez upisane adrese okvirno za Zagreb. Zaklanjanje susjednim zgradama i drvećem se ne računa.
 - **Pogled izvana bez smetnji**: sve što stoji između kamere i kuće (susjedne zgrade, drveće, visoke biljke i objekti u dvorištu) privremeno nestane; kamera se ne može provući kroz susjednu zgradu nego se zaustavi ispred nje; zid kojem se kamera približi postane proziran pa se vidi unutra.
 - **Krov**: zidani dimnjak na krovu i bez kamina (može se isključiti), oluci uz strehe s odvodnim cijevima uz uglove zidova (koljeno od oluka do zida, obujmice).
 
