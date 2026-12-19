@@ -7,6 +7,8 @@ import '../models/heating.dart';
 import '../models/materials.dart';
 import '../models/plumbing.dart';
 import '../models/shopping.dart';
+import '../models/solar.dart';
+import '../models/sunlight.dart';
 import '../state/plan_controller.dart';
 import 'common.dart';
 import 'catalog_panel.dart' show storeColor;
@@ -77,6 +79,7 @@ class SummaryPanel extends StatelessWidget {
               ]),
             ),
           ),
+      ..._sunSection(),
       const SectionTitle('Okvirni troškovnik'),
       for (final e in floorsByMat.entries)
         StatRow('${floorById(e.key).name}, ${fmtM2(e.value)}', fmtEur(e.value * floorById(e.key).pricePerM2)),
@@ -322,6 +325,65 @@ class SummaryPanel extends StatelessWidget {
         icon: const Icon(Icons.shopping_cart_outlined, size: 18),
         label: const Text('Preuzmi popis za kupnju (CSV)'),
       ),
+    ];
+  }
+
+  /// Osunčanost prostorija: sati izravnog sunca kroz prozore zimi i ljeti (i danas), strana svijeta.
+  List<Widget> _sunSection() {
+    if (c.plan.rooms.isEmpty) return const [];
+    final today = dayOfYear(DateTime.now());
+    final win = roomSunlight(c.plan, 355), sum = roomSunlight(c.plan, 172), now = roomSunlight(c.plan, today);
+    final site = c.plan.site;
+    String h(double v) => v < 0.05 ? '–' : '${v.toStringAsFixed(1).replaceAll('.', ',')} h';
+    Widget bar(double v, Color col) => Container(
+          height: 6,
+          margin: const EdgeInsets.only(top: 3),
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(color: Pal.lineSoft, borderRadius: BorderRadius.circular(3)),
+          child: FractionallySizedBox(
+            widthFactor: (v / 12).clamp(0.0, 1.0),
+            child: Container(decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(3))),
+          ),
+        );
+    return [
+      const SectionTitle('Osunčanost prostorija'),
+      Text(
+        site.hasLocation
+            ? 'Sati izravnog sunca kroz prozore za ${site.address ?? 'tvoju lokaciju'} (bez zaklanjanja susjednim zgradama i drvećem).'
+            : 'Okvirno za Zagreb. Upiši adresu i sjever u Svojstvima (Lokacija i sunce) za točan izračun.',
+        style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.35),
+      ),
+      const SizedBox(height: 6),
+      Row(children: [
+        const Expanded(child: SizedBox()),
+        SizedBox(width: 58, child: Text('Zima', textAlign: TextAlign.right, style: AppText.ui(size: 11, color: Pal.muted))),
+        SizedBox(width: 58, child: Text('Ljeto', textAlign: TextAlign.right, style: AppText.ui(size: 11, color: Pal.muted))),
+        SizedBox(width: 58, child: Text('Danas', textAlign: TextAlign.right, style: AppText.ui(size: 11, color: Pal.muted))),
+      ]),
+      for (var i = 0; i < win.length; i++)
+        InkWell(
+          onTap: () => c.select(Selection(SelKind.room, win[i].room.id)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(win[i].room.name, style: AppText.ui(size: 12.5, weight: FontWeight.w500)),
+                  Text(
+                    win[i].sides.isEmpty
+                        ? 'bez prozora prema van'
+                        : 'prozori: ${win[i].sides.join(', ')}${now[i].ranges.isEmpty ? '' : ' · danas ${now[i].ranges.map((r) => '${fmtClock(r.$1)}–${fmtClock(r.$2)}').join(', ')}'}',
+                    style: AppText.ui(size: 11, color: Pal.muted),
+                  ),
+                  bar(sum[i].hours, const Color(0xFFE8B84A)),
+                ]),
+              ),
+              SizedBox(width: 58, child: Text(h(win[i].hours), textAlign: TextAlign.right, style: AppText.narrow(size: 13, weight: FontWeight.w600))),
+              SizedBox(width: 58, child: Text(h(sum[i].hours), textAlign: TextAlign.right, style: AppText.narrow(size: 13, weight: FontWeight.w600))),
+              SizedBox(width: 58, child: Text(h(now[i].hours), textAlign: TextAlign.right, style: AppText.narrow(size: 13))),
+            ]),
+          ),
+        ),
     ];
   }
 
