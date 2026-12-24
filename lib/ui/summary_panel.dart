@@ -353,6 +353,21 @@ class SummaryPanel extends StatelessWidget {
             : 'Okvirno za Zagreb. Upiši adresu i sjever u Svojstvima (Lokacija i sunce) za točan izračun.',
         style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.35),
       ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Text('Na tlocrtu', style: AppText.ui(size: 12, color: Pal.muted)),
+        const SizedBox(width: 8),
+        for (final (doy, label) in [(null, 'Ne'), (355, 'Zima'), (172, 'Ljeto'), (today, 'Danas')])
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: ChoiceChip(
+              label: Text(label, style: AppText.ui(size: 11.5)),
+              visualDensity: VisualDensity.compact,
+              selected: c.sunOverlay == doy,
+              onSelected: (_) => c.setSunOverlay(doy),
+            ),
+          ),
+      ]),
       const SizedBox(height: 6),
       Row(children: [
         const Expanded(child: SizedBox()),

@@ -47,7 +47,11 @@ class PlanPaintState {
     this.usableArea,
     this.dims = true,
     this.electric = false,
+    this.sunHours,
   });
+
+  /// Osunčanost: sati izravnog sunca po prostoriji (null = ne prikazuj).
+  final Map<String, double>? sunHours;
 
   /// Elektro-nacrt: samo instalacije i svjetla (namještaj se ne crta), veze prekidač → svjetlo uvijek vidljive.
   final bool electric;
@@ -136,6 +140,7 @@ class PlanPainter extends CustomPainter {
       _selectedWallDimension(canvas);
     }
     _roomLabels(canvas);
+    _sunLabels(canvas);
     if (!st.preview && !st.printMode) _issues(canvas);
     if (!st.preview && !st.electric) _notes(canvas);
     if (st.electric) _switchLinks(canvas, all: true);
@@ -311,7 +316,42 @@ class PlanPainter extends CustomPainter {
       final hov = st.hover == Selection(SelKind.room, r.id);
       canvas.drawPath(path, Paint()..color = Color.lerp(Colors.white, Color(mat.color), st.preview ? 0.35 : 0.22)!);
       if (!st.preview && scale > 30) _floorPattern(canvas, path, poly, mat);
+      if (st.sunHours != null && !st.preview) canvas.drawPath(path, Paint()..color = sunColor(st.sunHours![r.id] ?? 0).withAlpha(120));
       if (sel || hov) canvas.drawPath(path, Paint()..color = Pal.accent.withAlpha(sel ? 34 : 18));
+    }
+  }
+
+  /// Boja osunčanosti: sjenovito (plavo) → malo sunca (zelenkasto) → sunčano (žuto).
+  static Color sunColor(double h) {
+    const stops = [(0.0, Color(0xFF6F8FB8)), (2.0, Color(0xFFA9C7C9)), (4.5, Color(0xFFE9DC93)), (7.0, Color(0xFFF2B53C))];
+    if (h <= stops.first.$1) return stops.first.$2;
+    for (var i = 1; i < stops.length; i++) {
+      if (h <= stops[i].$1) {
+        final (h0, c0) = stops[i - 1], (h1, c1) = stops[i];
+        return Color.lerp(c0, c1, (h - h0) / (h1 - h0))!;
+      }
+    }
+    return stops.last.$2;
+  }
+
+  void _sunLabels(Canvas canvas) {
+    final m = st.sunHours;
+    if (m == null || st.preview) return;
+    for (final r in plan.rooms) {
+      final poly = plan.roomPolygon(r);
+      if (poly.length < 3) continue;
+      final h = m[r.id] ?? 0;
+      final c = s(labelPoint(poly)) + const Offset(0, 34);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '☀ ${h.toStringAsFixed(1).replaceAll('.', ',')} h',
+          style: AppText.narrow(size: 12, weight: FontWeight.w700, color: const Color(0xFF5A4410)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final rect = Rect.fromCenter(center: c, width: tp.width + 12, height: tp.height + 4);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(9)), Paint()..color = Colors.white.withAlpha(215));
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     }
   }
 

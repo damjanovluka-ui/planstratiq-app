@@ -8,6 +8,7 @@ import '../app/theme.dart';
 import '../ui/section_dialog.dart';
 import '../models/catalog.dart';
 import '../models/geometry.dart';
+import '../models/sunlight.dart';
 import '../models/plan.dart';
 import '../state/plan_controller.dart';
 import 'plan_painter.dart';
@@ -875,6 +876,7 @@ class PlanEditorState extends State<PlanEditor> {
           ceilingAt: c.isAttic ? c.ceilingAt : null,
           usableArea: c.isAttic ? c.usableArea : null,
           dims: c.showDims,
+          sunHours: c.sunOverlay == null ? null : {for (final r in roomSunlight(plan, c.sunOverlay!)) r.room.id: r.hours},
         );
         return DragTarget<CatalogItem>(
           onMove: (d) {

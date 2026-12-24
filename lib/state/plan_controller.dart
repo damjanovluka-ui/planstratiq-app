@@ -1970,6 +1970,13 @@ class PlanController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Osunčanost na tlocrtu: dan u godini (null = isključeno).
+  int? sunOverlay;
+  void setSunOverlay(int? doy) {
+    sunOverlay = doy;
+    notifyListeners();
+  }
+
   /// Prikaži upozorenja o prolazima na tlocrtu.
   bool showIssues = true;
   void setShowIssues(bool v) {
