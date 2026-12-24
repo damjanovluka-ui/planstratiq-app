@@ -327,7 +327,8 @@ class PlanPainter extends CustomPainter {
     if (h <= stops.first.$1) return stops.first.$2;
     for (var i = 1; i < stops.length; i++) {
       if (h <= stops[i].$1) {
-        final (h0, c0) = stops[i - 1], (h1, c1) = stops[i];
+        final (h0, c0) = stops[i - 1];
+        final (h1, c1) = stops[i];
         return Color.lerp(c0, c1, (h - h0) / (h1 - h0))!;
       }
     }
