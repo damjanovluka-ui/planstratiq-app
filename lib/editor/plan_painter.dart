@@ -342,7 +342,7 @@ class PlanPainter extends CustomPainter {
       final poly = plan.roomPolygon(r);
       if (poly.length < 3) continue;
       final h = m[r.id] ?? 0;
-      final c = s(labelPoint(poly)) + const Offset(0, 34);
+      final c = s(labelPoint(poly)) + const Offset(0, 46);
       final tp = TextPainter(
         text: TextSpan(
           text: '☀ ${h.toStringAsFixed(1).replaceAll('.', ',')} h',

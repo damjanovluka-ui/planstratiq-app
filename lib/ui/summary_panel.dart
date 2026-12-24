@@ -354,9 +354,8 @@ class SummaryPanel extends StatelessWidget {
         style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.35),
       ),
       const SizedBox(height: 8),
-      Row(children: [
-        Text('Na tlocrtu', style: AppText.ui(size: 12, color: Pal.muted)),
-        const SizedBox(width: 8),
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 4, children: [
+        Padding(padding: const EdgeInsets.only(right: 8), child: Text('Na tlocrtu', style: AppText.ui(size: 12, color: Pal.muted))),
         for (final (doy, label) in [(null, 'Ne'), (355, 'Zima'), (172, 'Ljeto'), (today, 'Danas')])
           Padding(
             padding: const EdgeInsets.only(right: 4),
