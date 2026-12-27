@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -23,8 +24,19 @@ String sideName(double az) => _sideNames[((az % 360 + 22.5) % 360) ~/ 45];
 (double, double) sunLocation(Site s) => s.hasLocation ? (s.lat!, s.lon!) : (45.81, 15.98);
 
 /// Prozori i balkonska vrata na vanjskim zidovima: prostorija u koju gledaju i azimut vanjske strane.
-List<(Room, double)> _exteriorWindows(Plan plan) {
-  final out = <(Room, double)>[];
+List<(Room, double)> _exteriorWindows(Plan plan) => [for (final w in exteriorWindowGeo(plan)) (w.room, w.az)];
+
+/// Vanjski prozor: prostorija, azimut, središte u tlocrtu, vanjska normala (tlocrt) i visine (m).
+class WinGeo {
+  WinGeo(this.room, this.az, this.p, this.n, this.y0, this.y1);
+  final Room room;
+  final double az;
+  final Offset p, n;
+  final double y0, y1;
+}
+
+List<WinGeo> exteriorWindowGeo(Plan plan) {
+  final out = <WinGeo>[];
   final polys = {for (final r in plan.rooms) r.id: plan.roomPolygon(r)};
   Room? roomAt(Offset p) {
     for (final r in plan.rooms) {
@@ -52,7 +64,8 @@ List<(Room, double)> _exteriorWindows(Plan plan) {
     final out_ = r1 == null ? n : -n; // prema van
     // kut od vrha tlocrta u smjeru kazaljke, pa u stvarni azimut (sjever je zakrenut za `north`)
     final planAng = math.atan2(out_.dx, -out_.dy) * 180 / math.pi;
-    out.add((room, (planAng - plan.site.north) % 360));
+    final elev = plan.level.elevation;
+    out.add(WinGeo(room, (planAng - plan.site.north) % 360, p, out_, elev + o.sill, elev + o.sill + o.height));
   }
   return out;
 }
@@ -99,4 +112,31 @@ List<RoomSun> roomSunlight(Plan plan, int doy) {
     res.add(RoomSun(r, count / 6, ranges, sides));
   }
   return res;
+}
+
+
+/// Upit za 3D izračun sa zaklanjanjem (strehe, susjedi, drveće) – JSON za engine.sunStudy.
+String sunStudyQuery(Plan plan, int doy) => jsonEncode({
+      'doy': doy,
+      'windows': [
+        for (final w in exteriorWindowGeo(plan))
+          {'room': w.room.id, 'x': w.p.dx, 'z': w.p.dy, 'nx': w.n.dx, 'nz': w.n.dy, 'y0': w.y0, 'y1': w.y1},
+      ],
+    });
+
+/// Spoji rezultat 3D izračuna u osnovni (bez zaklanjanja); prostorije bez prozora ostaju na 0.
+List<RoomSun> applyStudy(List<RoomSun> base, Map<String, dynamic>? study) {
+  if (study == null) return base;
+  return [
+    for (final r in base)
+      if (study[r.room.id] is List)
+        RoomSun(
+          r.room,
+          ((study[r.room.id] as List)[0] as num).toDouble(),
+          [for (final g in (study[r.room.id] as List)[1] as List) (((g as List)[0] as num).toDouble(), (g[1] as num).toDouble())],
+          r.sides,
+        )
+      else
+        r,
+  ];
 }

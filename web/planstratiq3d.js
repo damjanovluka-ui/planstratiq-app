@@ -5398,6 +5398,75 @@ class Engine {
     }
   }
 
+  /// Osunčanost s zaklanjanjem: za svaki prozor (svjetske koordinate, vanjska normala) i korak od 10 min
+  /// provjerava ulazi li sunce – unutar ±80° od smjera prozora i bez prepreke (strehe krova, susjedne zgrade,
+  /// drveće, visoki objekti). Vraća { sobaId: [sati, [[od, do], …]] }.
+  sunStudy(json) {
+    const o = typeof json === 'string' ? JSON.parse(json) : json;
+    const L = this.sunLoc || {};
+    const lat = L.lat != null ? L.lat : 45.81, lon = L.lon != null ? L.lon : 15.98;
+    const north = THREE.MathUtils.degToRad(L.north || 0);
+    const boxes = [];
+    for (const E of this.occl || []) if (E.box) boxes.push(E.box);
+    for (const g of this.itemGroups.values()) {
+      if (!g.parent) continue;
+      const b = new THREE.Box3().setFromObject(g);
+      if (b.max.y - b.min.y > 1.6 && !b.isEmpty()) boxes.push(b);
+    }
+    const roofs = this.roofs.filter((r) => r.parent);
+    const rc = new THREE.Raycaster();
+    const out = {};
+    const steps = [];
+    for (let m = 0; m < 24 * 60; m += 10) {
+      const h = m / 60;
+      const P = solarPosition(lat, lon, o.doy, h);
+      if (P.elevation <= 4) continue;
+      const el = THREE.MathUtils.degToRad(P.elevation), th = north + THREE.MathUtils.degToRad(P.azimuth);
+      steps.push([h, new THREE.Vector3(Math.cos(el) * Math.sin(th), Math.sin(el), -Math.cos(el) * Math.cos(th))]);
+    }
+    const tmp = new THREE.Vector3(), hit = new THREE.Vector3(), ray = new THREE.Ray();
+    const byRoom = new Map();
+    for (const w of o.windows || []) {
+      if (!byRoom.has(w.room)) byRoom.set(w.room, []);
+      byRoom.get(w.room).push(w);
+    }
+    for (const [room, wins] of byRoom) {
+      let count = 0, start = null, last = 0;
+      const ranges = [];
+      for (const [h, d] of steps) {
+        let lit = false;
+        for (const w of wins) {
+          const hl = Math.hypot(d.x, d.z) || 1;
+          if ((d.x * w.nx + d.z * w.nz) / hl < 0.17) continue;
+          // dvije točke na prozoru (dolje i gore): dovoljno je da sunce dopre do jedne
+          for (const y of [w.y0 + 0.25, w.y1 - 0.15]) {
+            tmp.set(w.x + w.nx * 0.35, y, w.z + w.nz * 0.35);
+            ray.set(tmp, d);
+            let blocked = boxes.some((b) => !b.containsPoint(tmp) && ray.intersectBox(b, hit) && hit.distanceTo(tmp) < 400);
+            if (!blocked && roofs.length) {
+              rc.set(tmp, d);
+              rc.far = 60;
+              blocked = rc.intersectObjects(roofs, true).length > 0;
+            }
+            if (!blocked) { lit = true; break; }
+          }
+          if (lit) break;
+        }
+        if (lit) {
+          count++;
+          if (start == null) start = h;
+          last = h;
+        } else if (start != null) {
+          ranges.push([start, last + 1 / 6]);
+          start = null;
+        }
+      }
+      if (start != null) ranges.push([start, last + 1 / 6]);
+      out[room] = [count / 6, ranges];
+    }
+    return JSON.stringify(out);
+  }
+
   _buildSite(site, seedKey, groundItems) {
     for (const E of this.occl || []) this._occSet(E, false);
     this.occl = [];
@@ -7967,6 +8036,7 @@ const api = {
   screenshot: () => engine.screenshot(),
   thumbnail: (json) => engine.thumbnail(json),
   groundPoint: (x, y) => engine.groundPoint(x, y),
+  sunStudy: (json) => engine.sunStudy(json),
 };
 Object.defineProperty(api, 'onEvent', {
   get: () => engine.onEvent,

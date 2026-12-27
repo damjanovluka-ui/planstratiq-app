@@ -17,9 +17,11 @@ import '../models/collision.dart';
 import '../models/geometry.dart';
 import '../models/materials.dart';
 import '../models/plan.dart';
+import '../models/sunlight.dart';
 import '../models/roof.dart';
 import '../models/room_walls.dart';
 import '../models/topology.dart';
+import '../viewer/engine_bridge.dart';
 
 enum Tool { select, wall, room, door, window, balcony, passage, measure, calibrate, place, note, section }
 
@@ -1968,6 +1970,19 @@ class PlanController extends ChangeNotifier {
   void setShowDims(bool v) {
     showDims = v;
     notifyListeners();
+  }
+
+  final _sunCache = <int, (int, List<RoomSun>)>{};
+
+  /// Osunčanost prostorija za dan: iz 3D scene (strehe, susjedne zgrade, drveće zaklanjaju), inače bez zaklanjanja.
+  List<RoomSun> roomSun(int doy) {
+    final c = _sunCache[doy];
+    if (c != null && c.$1 == revision) return c.$2;
+    final base = roomSunlight(plan, doy);
+    final eng = Engine3D.instance;
+    final res = eng.ready ? applyStudy(base, eng.sunStudy(sunStudyQuery(plan, doy))) : base;
+    _sunCache[doy] = (revision, res);
+    return res;
   }
 
   /// Osunčanost na tlocrtu: dan u godini (null = isključeno).

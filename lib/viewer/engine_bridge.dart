@@ -31,6 +31,7 @@ extension type _Engine._(JSObject _) implements JSObject {
   external String? screenshot();
   external String? thumbnail(String json);
   external String? groundPoint(double x, double y);
+  external String? sunStudy(String json);
   external set onEvent(JSFunction? f);
 }
 
@@ -54,6 +55,16 @@ class Engine3D {
   final _listeners = <EngineListener>[];
 
   bool get ready => _js.ready == true;
+
+  /// Osunčanost sa zaklanjanjem iz 3D scene (null kad engine nije spreman).
+  Map<String, dynamic>? sunStudy(String query) {
+    try {
+      final r = _js.sunStudy(query);
+      return r == null ? null : jsonDecode(r) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// True kad 3D prikaz (treće/prvo lice) preuzima tipkovnicu – editor tada ne smije reagirati.
   bool get wantsKeys {

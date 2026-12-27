@@ -332,7 +332,7 @@ class SummaryPanel extends StatelessWidget {
   List<Widget> _sunSection() {
     if (c.plan.rooms.isEmpty) return const [];
     final today = dayOfYear(DateTime.now());
-    final win = roomSunlight(c.plan, 355), sum = roomSunlight(c.plan, 172), now = roomSunlight(c.plan, today);
+    final win = c.roomSun(355), sum = c.roomSun(172), now = c.roomSun(today);
     final site = c.plan.site;
     String h(double v) => v < 0.05 ? '–' : '${v.toStringAsFixed(1).replaceAll('.', ',')} h';
     Widget bar(double v, Color col) => Container(
@@ -349,8 +349,8 @@ class SummaryPanel extends StatelessWidget {
       const SectionTitle('Osunčanost prostorija'),
       Text(
         site.hasLocation
-            ? 'Sati izravnog sunca kroz prozore za ${site.address ?? 'tvoju lokaciju'} (bez zaklanjanja susjednim zgradama i drvećem).'
-            : 'Okvirno za Zagreb. Upiši adresu i sjever u Svojstvima (Lokacija i sunce) za točan izračun.',
+            ? 'Sati izravnog sunca kroz prozore za ${site.address ?? 'tvoju lokaciju'} – uračunate su sjene strehe krova, susjednih zgrada, drveća i visokih objekata u dvorištu.'
+            : 'Okvirno za Zagreb (sa sjenama strehe, susjeda i drveća). Upiši adresu i sjever u Svojstvima (Lokacija i sunce) za točan izračun.',
         style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.35),
       ),
       const SizedBox(height: 8),
