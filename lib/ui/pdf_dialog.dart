@@ -85,6 +85,8 @@ Future<void> showPdfDialog(BuildContext context, PlanController c) async {
             if (hasElectric(c.plan))
               check('Elektroinstalacije', 'Nacrt svjetala, prekidača i utičnica s vezama, legenda i količine po prostorijama', o.electric,
                   (v) => o.electric = v),
+              check('Osunčanost', 'Tlocrt obojen po satima sunca zimi, legenda i tablica sati za zimu, proljeće i ljeto po prostorijama', o.sun,
+                  (v) => o.sun = v),
             check('Popis prostorija', 'Neto površine, opsezi i podovi', o.rooms, (v) => o.rooms = v),
             check('Okvirni troškovnik', 'Podovi, bojanje i namještaj', o.costs, (v) => o.costs = v),
             check('Popis za kupnju', 'Namještaj po trgovinama, s količinama', o.shopping, (v) => o.shopping = v),
@@ -103,7 +105,7 @@ Future<void> showPdfDialog(BuildContext context, PlanController c) async {
         actions: [
           TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Odustani')),
           FilledButton.icon(
-            onPressed: busy || !(o.cover || o.plans || o.section || o.electric || o.rooms || o.costs || o.shopping) ? null : run,
+            onPressed: busy || !(o.cover || o.plans || o.section || o.electric || o.sun || o.rooms || o.costs || o.shopping) ? null : run,
             icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
             label: const Text('Izradi PDF'),
           ),

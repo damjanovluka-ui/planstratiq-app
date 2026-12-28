@@ -10,6 +10,9 @@ import '../app/theme.dart';
 import '../models/collision.dart';
 import '../models/geometry.dart';
 import '../models/plan.dart';
+import '../viewer/engine_bridge.dart';
+import '../models/sunlight.dart';
+import '../models/solar.dart';
 import '../models/materials.dart';
 import '../models/shopping.dart';
 import '../state/plan_controller.dart';
@@ -35,12 +38,13 @@ class PdfOptions {
     this.shopping = true,
     this.section = true,
     this.electric = true,
+    this.sun = true,
   });
   Paper paper;
 
   /// Nazivnik mjerila (50, 100, 200…); 0 = automatski najveće mjerilo koje stane.
   int scale;
-  bool cover, plans, rooms, costs, shopping, section, electric;
+  bool cover, plans, rooms, costs, shopping, section, electric, sun;
 }
 
 @JS('psqPdf')
@@ -147,14 +151,14 @@ class _Pdf {
   }
 
   // ---------------------------------------------------------------- tlocrt
-  void planPage(int li, {bool electric = false}) {
+  void planPage(int li, {bool electric = false, int? sunDoy}) {
     final plan = c.plan;
     final prev = plan.active;
     plan.active = li;
     try {
       var b = planBounds(plan);
-      if (electric) {
-        // elektro-nacrt: samo zgrada (bez parcele, bazena i auta) – veće mjerilo, čitljiviji simboli
+      if (electric || sunDoy != null) {
+        // elektro-nacrt i osunčanost: samo zgrada (bez parcele, bazena i auta) – veće mjerilo, čitljiviji simboli
         final pts = [for (final w in plan.walls) ...[plan.nodePos(w.a), plan.nodePos(w.b)]];
         if (pts.isNotEmpty) {
           b = (
@@ -183,8 +187,12 @@ class _Pdf {
       }
       final den = bestDen!;
       final lvl = plan.levels.length > 1 ? plan.level.name : 'Tlocrt';
-      final sheet = electric ? (plan.levels.length > 1 ? 'Elektro – $lvl' : 'Elektroinstalacije') : (plan.levels.length > 1 ? 'Tlocrt – $lvl' : 'Tlocrt');
-      final p = newPage(bestSize!, electric ? 'Elektro – ${plan.level.name}' : 'Tlocrt – ${plan.level.name}');
+      final sheet = sunDoy != null
+          ? (plan.levels.length > 1 ? 'Osunčanost – $lvl' : 'Osunčanost zimi')
+          : electric
+              ? (plan.levels.length > 1 ? 'Elektro – $lvl' : 'Elektroinstalacije')
+              : (plan.levels.length > 1 ? 'Tlocrt – $lvl' : 'Tlocrt');
+      final p = newPage(bestSize!, sunDoy != null ? 'Osunčanost – ${plan.level.name}' : electric ? 'Elektro – ${plan.level.name}' : 'Tlocrt – ${plan.level.name}');
       final area = frame(p, sheet, scaleLabel: '1:$den');
       final cv = p.canvas;
 
@@ -195,10 +203,12 @@ class _Pdf {
       cv.save();
       cv.clipRect(Rect.fromLTRB(area.left, area.top, area.right, area.bottom - 8));
       cv.scale(1 / _vpm);
-      PlanPainter(PlanPaintState(plan: plan, scale: pxPerM, pan: pan, printMode: true, electric: electric, dims: !electric))
+      final sunMap = sunDoy == null ? null : {for (final r in _sunRooms(sunDoy)) r.room.id: r.hours};
+      PlanPainter(PlanPaintState(plan: plan, scale: pxPerM, pan: pan, printMode: true, electric: electric, dims: !electric && sunDoy == null, sunHours: sunMap))
           .paint(cv, areaPx.size + areaPx.topLeft);
       cv.restore();
       if (electric) _electricLegend(cv, area);
+      if (sunDoy != null) _sunLegend(cv, area, sunDoy);
 
       // grafičko mjerilo
       final stepM = den <= 50 ? 1.0 : (den <= 200 ? 2.0 : 5.0);
@@ -246,6 +256,65 @@ class _Pdf {
       cv.drawLine(Offset(x, y + 1.4), Offset(x + 1.1, y + 1.4), dash);
     }
     text(cv, 'veza prekidač → svjetlo', Offset(box.left + 13, y), size: 2.2, color: Pal.muted, narrow: true);
+  }
+
+  /// Osunčanost aktivne etaže: iz 3D scene (sa zaklanjanjem) kad je dostupna.
+  List<RoomSun> _sunRooms(int doy) => applyStudy(roomSunlight(c.plan, doy), Engine3D.instance.sunStudy(sunStudyQuery(c.plan, doy)));
+
+  void _sunLegend(Canvas cv, Rect area, int doy) {
+    final site = c.plan.site;
+    final box = Rect.fromLTWH(area.left, area.top, 66, 40);
+    cv.drawRect(box, Paint()..color = Colors.white);
+    cv.drawRect(box, stroke(0.2));
+    text(cv, 'SATI IZRAVNOG SUNCA – ${fmtDay(doy).toUpperCase()}', Offset(box.left + 3, box.top + 2), size: 2.2, w: FontWeight.w700, maxW: 60, narrow: true);
+    final x0 = box.left + 3, w = box.width - 6, y = box.top + 9;
+    for (var i = 0; i < 60; i++) {
+      cv.drawRect(Rect.fromLTWH(x0 + w * i / 60, y, w / 60 + 0.1, 3), Paint()..color = PlanPainter.sunColor(8 * i / 59));
+    }
+    for (final h in [0, 2, 4, 6, 8]) {
+      text(cv, '$h h', Offset(x0 + w * h / 8, y + 3.6), size: 2.0, align: TextAlign.center, narrow: true);
+    }
+    text(cv, site.hasLocation ? (site.address ?? '${site.lat}, ${site.lon}') : 'Okvirno za Zagreb (adresa nije upisana)',
+        Offset(x0, y + 9), size: 2.1, maxW: w, narrow: true);
+    final rs = sunriseSunset(sunLocation(site).$1, sunLocation(site).$2, doy);
+    if (rs != null) text(cv, 'Izlazak ${fmtClock(rs.$1)}, zalazak ${fmtClock(rs.$2)}', Offset(x0, y + 13.5), size: 2.1, color: Pal.muted, narrow: true);
+    text(cv, 'Sa sjenama strehe, susjednih zgrada i drveća.', Offset(x0, y + 18), size: 2.0, color: Pal.muted, maxW: w, narrow: true);
+    text(cv, 'Sjever: ${site.north.round()}° od vrha lista', Offset(x0, y + 22), size: 2.0, color: Pal.muted, narrow: true);
+  }
+
+  /// Tablica osunčanosti po prostorijama (sve etaže): zima, proljeće, ljeto.
+  void sunTable() {
+    final plan = c.plan;
+    final prev = plan.active;
+    final rows = <List<String>>[];
+    String h(double v) => v < 0.05 ? '–' : '${v.toStringAsFixed(1).replaceAll('.', ',')} h';
+    try {
+      for (var li = 0; li < plan.levels.length; li++) {
+        plan.active = li;
+        if (plan.rooms.isEmpty) continue;
+        final win = _sunRooms(355), spr = _sunRooms(79), sum = _sunRooms(172);
+        if (plan.levels.length > 1) rows.add([plan.level.name.toUpperCase(), '', '', '', '']);
+        for (var i = 0; i < win.length; i++) {
+          rows.add([
+            '   ${win[i].room.name}',
+            win[i].sides.isEmpty ? '—' : win[i].sides.join(', '),
+            h(win[i].hours),
+            h(spr[i].hours),
+            h(sum[i].hours),
+          ]);
+        }
+      }
+    } finally {
+      plan.active = prev;
+    }
+    if (rows.isEmpty) return;
+    table(
+      'Osunčanost prostorija',
+      [('PROSTORIJA', 4.2, TextAlign.left), ('PROZORI', 1.6, TextAlign.left), ('21. 12.', 1.3, TextAlign.right), ('20. 3.', 1.3, TextAlign.right), ('21. 6.', 1.3, TextAlign.right)],
+      rows,
+      note: 'Sati izravnog sunca kroz prozore i balkonska vrata (korak 10 min, sunce više od 4° iznad obzora, unutar ±80° od smjera prozora), '
+          'sa sjenama strehe krova, susjednih zgrada, drveća i visokih objekata. Strane svijeta: S sjever, I istok, J jug, Z zapad.',
+    );
   }
 
   /// Tablica elektroinstalacija po prostorijama (sve etaže).
@@ -482,6 +551,12 @@ class _Pdf {
         if (c.plan.levels[i].items.any((it) => electricShapes.contains(it.shape) || isSwitchable(it.shape))) planPage(i, electric: true);
       }
       electricTable();
+    }
+    if (o.sun && c.plan.rooms.isNotEmpty) {
+      for (var i = 0; i < c.plan.levels.length; i++) {
+        if (c.plan.levels[i].rooms.isNotEmpty) planPage(i, sunDoy: 355);
+      }
+      sunTable();
     }
     if (o.rooms) roomsPages();
     if (o.costs) costPages();
