@@ -29,6 +29,8 @@ class _Viewer3DState extends State<Viewer3D> {
   static double _hour = 15;
   static int _doy = dayOfYear(DateTime.now());
   static int _gsDoy = 0;
+  // klik na plutajuću ploču ne smije označiti objekt u 3D prikazu ispod nje
+  DateTime _panelDown = DateTime(2000);
   Timer? _play;
   final engine = Engine3D.instance;
   int _sentRevision = -1;
@@ -66,6 +68,11 @@ class _Viewer3DState extends State<Viewer3D> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 30), _push);
   }
+
+  Widget _panel({required Widget child, EdgeInsets padding = const EdgeInsets.all(4), double radius = 12}) => Listener(
+        onPointerDown: (_) => _panelDown = DateTime.now(),
+        child: FloatPanel(padding: padding, radius: radius, child: child),
+      );
 
   void _setSun(double h, [int? doy]) {
     setState(() {
@@ -217,6 +224,7 @@ class _Viewer3DState extends State<Viewer3D> {
         final dir = ((data as Map)['dir'] as num).toInt();
         c.switchLevel(c.plan.active + dir);
       case 'select':
+        if (DateTime.now().difference(_panelDown).inMilliseconds < 700) break;
         final m = data as Map;
         final kind = switch (m['kind']) {
           'item' => SelKind.item,
@@ -290,7 +298,7 @@ class _Viewer3DState extends State<Viewer3D> {
         Positioned(
           top: 12,
           left: 12,
-          child: FloatPanel(
+          child: _panel(
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               IconBtn(
                 icon: Icons.threed_rotation,
@@ -322,7 +330,7 @@ class _Viewer3DState extends State<Viewer3D> {
           top: 12,
           right: 12,
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            FloatPanel(
+            _panel(
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconBtn(
                   icon: _hour < 7.5 || _hour > 18.5 ? Icons.wb_twilight : Icons.wb_sunny_outlined,
@@ -371,7 +379,7 @@ class _Viewer3DState extends State<Viewer3D> {
             ),
             if (_timeOpen) ...[
               const SizedBox(height: 8),
-              FloatPanel(
+              _panel(
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
                 child: SizedBox(width: 270, child: _sunPanel()),
               ),
@@ -384,7 +392,7 @@ class _Viewer3DState extends State<Viewer3D> {
             right: 12,
             bottom: 56,
             child: Center(
-              child: FloatPanel(
+              child: _panel(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: HStrip(builder: (ctl) => SingleChildScrollView(
                   controller: ctl,
@@ -414,7 +422,7 @@ class _Viewer3DState extends State<Viewer3D> {
           Positioned(
             right: 12,
             top: 64,
-            child: FloatPanel(
+            child: _panel(
               padding: const EdgeInsets.all(4),
               child: IntrinsicWidth(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
