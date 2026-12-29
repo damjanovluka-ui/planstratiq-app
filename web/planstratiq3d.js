@@ -5487,17 +5487,17 @@ class Engine {
     let x0, z0, x1, z1;
     if (site.rect) [x0, z0, x1, z1] = site.rect;
     else { x0 = hb.min.x - 8; z0 = hb.min.z - 8; x1 = hb.max.x + 8; z1 = hb.max.z + 8; }
-    const cell = 0.4;
+    const cell = 0.6;
     const nx = Math.max(2, Math.round((x1 - x0) / cell)), nz = Math.max(2, Math.round((z1 - z0) / cell));
     const L = this.sunLoc || {};
     const lat = L.lat != null ? L.lat : 45.81, lon = L.lon != null ? L.lon : 15.98;
     const north = THREE.MathUtils.degToRad(L.north || 0);
     const dirs = [];
     let dayLen = 0;
-    for (let m = 0; m < 24 * 60; m += 15) {
+    for (let m = 0; m < 24 * 60; m += 20) {
       const P = solarPosition(lat, lon, doy, m / 60);
       if (P.elevation <= 0) continue;
-      dayLen += 0.25;
+      dayLen += 1 / 3;
       if (P.elevation <= 3) continue;
       const el = THREE.MathUtils.degToRad(P.elevation), th = north + THREE.MathUtils.degToRad(P.azimuth);
       dirs.push(new THREE.Vector3(Math.cos(el) * Math.sin(th), Math.sin(el), -Math.cos(el) * Math.cos(th)));
@@ -5511,7 +5511,11 @@ class Engine {
       const b = new THREE.Box3().setFromObject(g);
       if (!b.isEmpty() && b.max.y - b.min.y > 0.9 && b.max.y > 0.9) boxes.push(b);
     }
+    const near = new THREE.Box3(new THREE.Vector3(x0 - 45, -5, z0 - 45), new THREE.Vector3(x1 + 45, 60, z1 + 45));
+    for (let i = boxes.length - 1; i >= 0; i--) if (!boxes[i].intersectsBox(near)) boxes.splice(i, 1);
     const roofs = this.roofs.filter((r) => r.parent);
+    const roofBox = new THREE.Box3();
+    for (const r of roofs) roofBox.union(new THREE.Box3().setFromObject(r));
     const rc = new THREE.Raycaster();
     rc.far = 80;
     const cv = document.createElement('canvas');
@@ -5537,11 +5541,11 @@ class Engine {
       return stops[stops.length - 1][1];
     };
     const tmp = new THREE.Vector3(), hit = new THREE.Vector3(), ray = new THREE.Ray();
-    const maxH = dirs.length * 0.25 || 1;
+    const maxH = dirs.length / 3 || 1;
     let row = 0;
     const step = () => {
       const t0 = performance.now();
-      while (row < nz && performance.now() - t0 < 14) {
+      while (row < nz && performance.now() - t0 < 24) {
         const z = z0 + (row + 0.5) * (z1 - z0) / nz;
         for (let i = 0; i < nx; i++) {
           const x = x0 + (i + 0.5) * (x1 - x0) / nx;
@@ -5556,10 +5560,10 @@ class Engine {
             ray.set(tmp, d);
             let bl = false;
             for (const b of boxes) if (ray.intersectBox(b, hit) && !b.containsPoint(tmp)) { bl = true; break; }
-            if (!bl && roofs.length) { rc.set(tmp, d); bl = rc.intersectObjects(roofs, true).length > 0; }
+            if (!bl && roofs.length && ray.intersectsBox(roofBox)) { rc.set(tmp, d); bl = rc.intersectObjects(roofs, true).length > 0; }
             if (!bl) lit++;
           }
-          const c = color((lit * 0.25) / maxH);
+          const c = color(lit / (dirs.length || 1));
           img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
         }
         row++;
