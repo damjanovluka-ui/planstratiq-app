@@ -345,7 +345,7 @@ class PlanPainter extends CustomPainter {
       final c = s(labelPoint(poly)) + const Offset(0, 46);
       final tp = TextPainter(
         text: TextSpan(
-          text: '☀ ${h.toStringAsFixed(1).replaceAll('.', ',')} h',
+          text: st.printMode ? '${h.toStringAsFixed(1).replaceAll('.', ',')} h sunca' : '☀ ${h.toStringAsFixed(1).replaceAll('.', ',')} h',
           style: AppText.narrow(size: 12, weight: FontWeight.w700, color: const Color(0xFF5A4410)),
         ),
         textDirection: TextDirection.ltr,
