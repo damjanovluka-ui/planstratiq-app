@@ -5398,6 +5398,11 @@ class Engine {
       if (E.local) E.box = E.local.clone().translate(G.position);
       for (const I of E.inst || []) if (!I[3]) I[3] = I[0].instanceMatrix.array.slice(I[1] * 16, I[2] * 16);
     }
+    // sunce na parceli se preračuna nakon izmjene projekta
+    if (this._gsDoy) {
+      clearTimeout(this._gsRe);
+      this._gsRe = setTimeout(() => this.groundSun(this._gsDoy), 400);
+    }
   }
 
   /// Osunčanost s zaklanjanjem: za svaki prozor (svjetske koordinate, vanjska normala) i korak od 10 min
@@ -5467,6 +5472,104 @@ class Engine {
       out[room] = [count / 6, ranges];
     }
     return JSON.stringify(out);
+  }
+
+  /// Sunce na parceli: tlo se oboji prema satima izravnog sunca za zadani dan (0 = isključi).
+  /// Računa se postupno (red po red), uz sjene kuće (zidovi, krov), susjednih zgrada, drveća i visokih objekata.
+  groundSun(doy) {
+    if (this._gsTimer) { cancelAnimationFrame(this._gsTimer); this._gsTimer = null; }
+    if (this._gsMesh) { this._gsMesh.parent?.remove(this._gsMesh); this._gsMesh.geometry.dispose(); this._gsMesh.material.map?.dispose(); this._gsMesh.material.dispose(); this._gsMesh = null; }
+    this._gsDoy = doy || 0;
+    if (!doy) return;
+    const site = (this.plan && this.plan.site) || {};
+    if (site.env === 'apartment') return;
+    const hb = this._bounds(true);
+    let x0, z0, x1, z1;
+    if (site.rect) [x0, z0, x1, z1] = site.rect;
+    else { x0 = hb.min.x - 8; z0 = hb.min.z - 8; x1 = hb.max.x + 8; z1 = hb.max.z + 8; }
+    const cell = 0.4;
+    const nx = Math.max(2, Math.round((x1 - x0) / cell)), nz = Math.max(2, Math.round((z1 - z0) / cell));
+    const L = this.sunLoc || {};
+    const lat = L.lat != null ? L.lat : 45.81, lon = L.lon != null ? L.lon : 15.98;
+    const north = THREE.MathUtils.degToRad(L.north || 0);
+    const dirs = [];
+    let dayLen = 0;
+    for (let m = 0; m < 24 * 60; m += 15) {
+      const P = solarPosition(lat, lon, doy, m / 60);
+      if (P.elevation <= 0) continue;
+      dayLen += 0.25;
+      if (P.elevation <= 3) continue;
+      const el = THREE.MathUtils.degToRad(P.elevation), th = north + THREE.MathUtils.degToRad(P.azimuth);
+      dirs.push(new THREE.Vector3(Math.cos(el) * Math.sin(th), Math.sin(el), -Math.cos(el) * Math.cos(th)));
+    }
+    // prepreke: zidovi kuće (svaki zid svoja kutija), susjedi, drveće, visoki objekti; krov preko zrake
+    const boxes = [];
+    for (const g of this.wallGroups.values()) if (g.parent) boxes.push(new THREE.Box3().setFromObject(g));
+    for (const E of this.occl || []) if (E.box) boxes.push(E.box);
+    for (const g of this.itemGroups.values()) {
+      if (!g.parent) continue;
+      const b = new THREE.Box3().setFromObject(g);
+      if (!b.isEmpty() && b.max.y - b.min.y > 0.9 && b.max.y > 0.9) boxes.push(b);
+    }
+    const roofs = this.roofs.filter((r) => r.parent);
+    const rc = new THREE.Raycaster();
+    rc.far = 80;
+    const cv = document.createElement('canvas');
+    cv.width = nx; cv.height = nz;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(nx, nz);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.72, depthWrite: false, fog: false }));
+    m.position.set((x0 + x1) / 2, 0.04, (z0 + z1) / 2);
+    m.renderOrder = 3;
+    m.userData.noAO = true;
+    this.world.add(m);
+    this._gsMesh = m;
+    const stops = [[0, [70, 98, 150]], [0.25, [110, 160, 190]], [0.5, [200, 210, 140]], [0.75, [242, 196, 80]], [1, [246, 150, 40]]];
+    const color = (f) => {
+      for (let i = 1; i < stops.length; i++) if (f <= stops[i][0]) {
+        const [a, ca] = stops[i - 1], [b, cb] = stops[i], t = (f - a) / (b - a);
+        return ca.map((v, k) => v + (cb[k] - v) * t);
+      }
+      return stops[stops.length - 1][1];
+    };
+    const tmp = new THREE.Vector3(), hit = new THREE.Vector3(), ray = new THREE.Ray();
+    const maxH = dirs.length * 0.25 || 1;
+    let row = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (row < nz && performance.now() - t0 < 14) {
+        const z = z0 + (row + 0.5) * (z1 - z0) / nz;
+        for (let i = 0; i < nx; i++) {
+          const x = x0 + (i + 0.5) * (x1 - x0) / nx;
+          tmp.set(x, 0.15, z);
+          let k = (row * nx + i) * 4;
+          if (x > hb.min.x && x < hb.max.x && z > hb.min.z && z < hb.max.z && boxes.some((b) => b.containsPoint(tmp))) {
+            img.data[k + 3] = 0;
+            continue;
+          }
+          let lit = 0;
+          for (const d of dirs) {
+            ray.set(tmp, d);
+            let bl = false;
+            for (const b of boxes) if (ray.intersectBox(b, hit) && !b.containsPoint(tmp)) { bl = true; break; }
+            if (!bl && roofs.length) { rc.set(tmp, d); bl = rc.intersectObjects(roofs, true).length > 0; }
+            if (!bl) lit++;
+          }
+          const c = color((lit * 0.25) / maxH);
+          img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+        }
+        row++;
+      }
+      ctx.putImageData(img, 0, 0);
+      tex.needsUpdate = true;
+      this._gsTimer = row < nz ? requestAnimationFrame(step) : null;
+      if (row >= nz) this.emit('groundSun', { maxHours: maxH, dayLength: dayLen });
+    };
+    step();
   }
 
   _buildSite(site, seedKey, groundItems) {
@@ -8041,6 +8144,7 @@ const api = {
   thumbnail: (json) => engine.thumbnail(json),
   groundPoint: (x, y) => engine.groundPoint(x, y),
   sunStudy: (json) => engine.sunStudy(json),
+  groundSun: (doy) => engine.groundSun(doy),
 };
 Object.defineProperty(api, 'onEvent', {
   get: () => engine.onEvent,

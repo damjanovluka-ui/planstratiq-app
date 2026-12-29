@@ -28,6 +28,7 @@ class _Viewer3DState extends State<Viewer3D> {
   static ViewMode3D _mode = ViewMode3D.orbit;
   static double _hour = 15;
   static int _doy = dayOfYear(DateTime.now());
+  static int _gsDoy = 0;
   Timer? _play;
   final engine = Engine3D.instance;
   int _sentRevision = -1;
@@ -136,6 +137,43 @@ class _Viewer3DState extends State<Viewer3D> {
         season('Jesen', 265),
         season('Danas', dayOfYear(DateTime.now())),
       ]),
+      if (!st.isApartment) ...[
+        const SizedBox(height: 6),
+        Text('Sunce na parceli (sati sunca na tlu)', style: AppText.ui(size: 12, color: Pal.muted)),
+        const SizedBox(height: 4),
+        Wrap(children: [
+          for (final (doy, label) in [(0, 'Ne'), (355, 'Zima'), (79, 'Proljeće'), (172, 'Ljeto')])
+            Padding(
+              padding: const EdgeInsets.only(right: 4, bottom: 4),
+              child: ChoiceChip(
+                label: Text(label, style: AppText.ui(size: 11.5)),
+                visualDensity: VisualDensity.compact,
+                selected: _gsDoy == doy,
+                onSelected: (_) {
+                  setState(() => _gsDoy = doy);
+                  engine.groundSun(doy);
+                },
+              ),
+            ),
+        ]),
+        if (_gsDoy != 0) ...[
+          Container(
+            height: 8,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              gradient: const LinearGradient(colors: [Color(0xFF46629A), Color(0xFF6EA0BE), Color(0xFFC8D28C), Color(0xFFF2C450), Color(0xFFF69628)]),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(children: [
+            Text('sjena cijeli dan', style: AppText.ui(size: 10.5, color: Pal.muted)),
+            const Spacer(),
+            Text('sunce cijeli dan', style: AppText.ui(size: 10.5, color: Pal.muted)),
+          ]),
+          Text('Dobro za terasu i vrt su žuta i narančasta mjesta; za sjenu ljeti plava.', style: AppText.ui(size: 11, color: Pal.muted, height: 1.3)),
+        ],
+      ],
       const SizedBox(height: 4),
       if (st.hasLocation) ...[
         Text(st.address ?? '${st.lat!.toStringAsFixed(3)}, ${st.lon!.toStringAsFixed(3)}',

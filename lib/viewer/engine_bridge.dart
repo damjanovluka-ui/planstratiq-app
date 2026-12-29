@@ -32,6 +32,7 @@ extension type _Engine._(JSObject _) implements JSObject {
   external String? thumbnail(String json);
   external String? groundPoint(double x, double y);
   external String? sunStudy(String json);
+  external void groundSun(int doy);
   external set onEvent(JSFunction? f);
 }
 
@@ -55,6 +56,13 @@ class Engine3D {
   final _listeners = <EngineListener>[];
 
   bool get ready => _js.ready == true;
+
+  /// Sunce na parceli (tlo obojeno po satima sunca); 0 = isključi.
+  void groundSun(int doy) {
+    try {
+      _js.groundSun(doy);
+    } catch (_) {}
+  }
 
   /// Osunčanost sa zaklanjanjem iz 3D scene (null kad engine nije spreman).
   Map<String, dynamic>? sunStudy(String query) {
