@@ -5047,6 +5047,8 @@ class Engine {
         // modernim zgradama obojeni okviri uz rub
         if (kind !== 'classic') for (const sx of [-1, 1]) box(0.5, H - gh, 0.5, sx * (bw / 2 - 0.2), gh + (H - gh) / 2, bd / 2 - 0.2, mat(acc, { roughness: 0.6 }));
       }
+      grp.updateWorldMatrix(true, true);
+      const bodyBox = new THREE.Box3().setFromObject(grp);
       // pločnik oko zgrade
       const pvg = new THREE.BoxGeometry(bw + 6, 0.06, bd + 6);
       scaleBoxUV(pvg, bw + 6, 0.06, bd + 6);
@@ -5054,7 +5056,7 @@ class Engine {
       pv.position.y = 0.0;
       pv.receiveShadow = true;
       grp.add(pv);
-      bReg.push({ obj: grp, collide: true, ranges: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [snap[k] || 0, v.length]])) });
+      bReg.push({ obj: grp, collide: true, box: bodyBox, ranges: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [snap[k] || 0, v.length]])) });
     }
     // instancirani dijelovi
     const glassLit = new THREE.MeshStandardMaterial({ color: 0x55697a, roughness: 0.08, metalness: 0.45, emissive: 0xffcf8f, emissiveIntensity: 0 });
@@ -6518,7 +6520,9 @@ class Engine {
       const to = env === 'suburb' ? (h.across ? h.front + dep - 2.5 : h.front - dep + 2.5) : h.across ? h.front + setback + d + 3 + r() * 6 : h.front - setback - d - 3 - r() * 6;
       if (free(ta, to)) trees.push([ta, to, 0.8 + r() * 0.6, r()]);
     }
-    this.occl.push({ obj: grp, collide: true });
+    // kutija samo kuće (bez dvorišta, ograde i vrta) – za zaklanjanje, sudar kamere i sunce
+    grp.updateWorldMatrix(true, true);
+    this.occl.push({ obj: grp, collide: true, box: new THREE.Box3().setFromObject(grp) });
     const yard = env === 'suburb' ? this._suburbYard(G, grp, h, w, d, H, am, oc, streetZ, toW, r, roofC, walls, xAt(doorI), setback, trees, free) : null;
     if (env === 'countryside') this._farmstead(G, grp, h, w, d, am, oc, streetZ, toW, r, trees, free);
     // živica uz ulicu
