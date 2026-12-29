@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:web/web.dart' as web;
 
 import '../app/theme.dart';
 
@@ -19,7 +20,21 @@ class FloatPanel extends StatelessWidget {
           border: Border.all(color: Pal.line),
           boxShadow: const [BoxShadow(color: Color(0x1A1C2226), blurRadius: 18, offset: Offset(0, 6))],
         ),
-        child: Padding(padding: padding, child: child),
+        // prozirni HTML sloj ispod ploče hvata klikove, da ne prođu do 3D prikaza ispod
+        child: Stack(children: [
+          Positioned.fill(
+            child: HtmlElementView.fromTagName(
+              tagName: 'div',
+              isVisible: false,
+              onElementCreated: (e) {
+                final d = e as web.HTMLElement;
+                d.style.width = '100%';
+                d.style.height = '100%';
+              },
+            ),
+          ),
+          Padding(padding: padding, child: child),
+        ]),
       );
 }
 
