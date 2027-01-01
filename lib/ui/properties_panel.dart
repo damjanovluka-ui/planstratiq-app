@@ -699,7 +699,6 @@ class PropertiesPanel extends StatelessWidget {
         Text('Stan je dio stambene zgrade u gradu: susjedni stanovi uz bokove, katovi ispod i iznad, a okolo ulice i zgrade. '
             'Okolina se ne bira – za kuću s vrtom promijeni vrstu objekta.',
             style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
-        LocationEditor(key: const ValueKey('loc'), c: c),
       ];
     }
     return [
@@ -779,7 +778,6 @@ class PropertiesPanel extends StatelessWidget {
           ),
         ]),
       ],
-      LocationEditor(key: const ValueKey('loc'), c: c),
     ];
   }
 
@@ -912,15 +910,29 @@ class PropertiesPanel extends StatelessWidget {
     ];
   }
 
+  Widget _group(String id, IconData icon, String title, String sub, List<Widget> kids) =>
+      _SettingsGroup(key: ValueKey('grp-$id'), id: id, icon: icon, title: title, sub: sub, kids: kids);
+
   List<Widget> _none(BuildContext context) {
     final st = c.stats;
+    final apt = c.plan.site.isApartment;
+    Widget stat(String v, String l) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            decoration: BoxDecoration(color: Pal.paper, borderRadius: BorderRadius.circular(8), border: Border.all(color: Pal.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(v, style: AppText.narrow(size: 17, weight: FontWeight.w700)),
+              Text(l, style: AppText.ui(size: 11, color: Pal.muted)),
+            ]),
+          ),
+        );
     return [
       Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Text('Ništa nije odabrano', style: AppText.ui(size: 15, weight: FontWeight.w700)),
+        child: Text(apt ? 'Postavke stana' : 'Postavke kuće', style: AppText.ui(size: 15, weight: FontWeight.w700)),
       ),
       const SizedBox(height: 4),
-      Text('Klikni zid, prostoriju, vrata ili komad namještaja da vidiš i promijeniš njegove mjere.',
+      Text('Za jedan zid, prostoriju, prozor ili komad namještaja klikni ga na tlocrtu ili u 3D-u. Ovdje su postavke cijelog projekta – otvori skupinu koju trebaš.',
           style: AppText.ui(size: 12.5, color: Pal.muted, height: 1.4)),
       if (c.clipboardLabel != null) ...[
         const SizedBox(height: 12),
@@ -930,63 +942,73 @@ class PropertiesPanel extends StatelessWidget {
           label: Text('Zalijepi ${c.clipboardLabel}'),
         ),
       ],
-      const SectionTitle('Projekt'),
-      StatRow('Neto površina', fmtM2(st.netArea), strong: true),
-      StatRow('Tlocrtna (bruto) površina', fmtM2(st.footprint)),
-      StatRow('Prostorija', '${st.rooms.length}'),
-      StatRow('Vrata i prozori', '${st.doors} / ${st.windows}'),
-      const SectionTitle('Rasvjeta i utičnice'),
-      Text('U svaku prostoriju ove etaže: stropno svjetlo, prekidač uz vrata i utičnice uz zidove.',
-          style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: () => _snack(context, c.wireRooms()),
-        icon: const Icon(Icons.electrical_services_outlined, size: 18),
-        label: const Text('Dodaj u sve prostorije'),
-      ),
-      const SectionTitle('Zidovi'),
+      const SizedBox(height: 12),
       Row(children: [
-        Expanded(
-          child: NumField(
-            key: const ValueKey('wall-height-all'),
-            label: 'Visina novih zidova',
-            value: c.plan.wallHeight,
-            onSubmit: (v) => c.mutate(() {
-              c.plan.wallHeight = v.clamp(2.0, 6.0);
-              c.plan.restackLevels();
-            }),
-          ),
-        ),
-        const SizedBox(width: 8),
-        OutlinedButton(onPressed: () => c.applyToAllWalls(height: c.plan.wallHeight), child: const Text('Na sve')),
+        stat(fmtM2(st.netArea), 'stambena površina'),
+        const SizedBox(width: 6),
+        stat('${st.rooms.length}', 'prostorija'),
+        const SizedBox(width: 6),
+        stat('${st.doors} / ${st.windows}', 'vrata / prozora'),
       ]),
-      if (!c.plan.site.isApartment) ..._roof(),
-      ..._facade(),
-      ..._site(),
-      if (c.plan.image != null) ...[
-        const SectionTitle('Nacrt u pozadini'),
+      _group('walls', Icons.roofing_outlined, apt ? 'Zidovi' : 'Zidovi i krov',
+          apt ? 'Visina zidova' : 'Visina zidova, oblik i boja krova, dimnjak', [
         Row(children: [
-          Text('Prozirnost', style: AppText.ui(size: 12.5)),
-          Expanded(child: Slider(value: c.plan.image!.opacity, min: 0.05, max: 1, onChanged: c.setImageOpacity)),
-        ]),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(
-            onPressed: () => runDetection(context, c),
-            icon: const Icon(Icons.auto_fix_high, size: 18),
-            label: const Text('Prepoznaj zidove'),
+          Expanded(
+            child: NumField(
+              key: const ValueKey('wall-height-all'),
+              label: 'Visina novih zidova',
+              value: c.plan.wallHeight,
+              onSubmit: (v) => c.mutate(() {
+                c.plan.wallHeight = v.clamp(2.0, 6.0);
+                c.plan.restackLevels();
+              }),
+            ),
           ),
-          OutlinedButton.icon(
-            onPressed: () {
-              c.setTool(Tool.calibrate);
-              onCalibrate?.call();
-            },
-            icon: const Icon(Icons.straighten, size: 18),
-            label: const Text('Postavi mjerilo'),
-          ),
-          OutlinedButton.icon(onPressed: c.removeImage, icon: const Icon(Icons.hide_image_outlined, size: 18), label: const Text('Ukloni nacrt')),
+          const SizedBox(width: 8),
+          OutlinedButton(onPressed: () => c.applyToAllWalls(height: c.plan.wallHeight), child: const Text('Na sve')),
         ]),
-      ],
-      const SectionTitle('Prečaci'),
+        if (!apt) ..._roof(),
+      ]),
+      _group('facade', Icons.home_outlined, apt ? 'Izgled zgrade izvana' : 'Izgled kuće izvana', 'Fasada, boja prozora i vrata', _facade()),
+      _group('site', Icons.park_outlined, apt ? 'Zgrada i kat' : 'Parcela i okolina',
+          apt ? 'Na kojem je katu stan, strana ulice' : 'Veličina parcele, ograda, susjedi, prilaz, vrt', _site()),
+      _group('sun', Icons.wb_sunny_outlined, 'Adresa i sunce', 'Tvoja adresa i sjever – za točne sjene i osunčanost',
+          [LocationEditor(key: const ValueKey('loc'), c: c)]),
+      _group('power', Icons.electrical_services_outlined, 'Struja', 'Svjetla, prekidači i utičnice u sve sobe jednim klikom', [
+        Text('U svaku prostoriju ove etaže: stropno svjetlo, prekidač uz vrata i utičnice uz zidove.',
+            style: AppText.ui(size: 12, color: Pal.muted, height: 1.35)),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _snack(context, c.wireRooms()),
+          icon: const Icon(Icons.electrical_services_outlined, size: 18),
+          label: const Text('Dodaj u sve prostorije'),
+        ),
+      ]),
+      if (c.plan.image != null)
+        _group('image', Icons.image_outlined, 'Nacrt u pozadini', 'Prozirnost, prepoznavanje zidova, mjerilo', [
+          Row(children: [
+            Text('Prozirnost', style: AppText.ui(size: 12.5)),
+            Expanded(child: Slider(value: c.plan.image!.opacity, min: 0.05, max: 1, onChanged: c.setImageOpacity)),
+          ]),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(
+              onPressed: () => runDetection(context, c),
+              icon: const Icon(Icons.auto_fix_high, size: 18),
+              label: const Text('Prepoznaj zidove'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () {
+                c.setTool(Tool.calibrate);
+                onCalibrate?.call();
+              },
+              icon: const Icon(Icons.straighten, size: 18),
+              label: const Text('Postavi mjerilo'),
+            ),
+            OutlinedButton.icon(onPressed: c.removeImage, icon: const Icon(Icons.hide_image_outlined, size: 18), label: const Text('Ukloni nacrt')),
+          ]),
+        ]),
+      const SizedBox(height: 6),
+      _group('keys', Icons.keyboard_outlined, 'Prečaci s tipkovnice', 'Brže crtanje i uređivanje', [
       for (final (k, v) in const [
         ('V', 'Odabir i pomicanje'),
         ('W', 'Crtanje zidova (upiši duljinu + Enter)'),
@@ -1010,6 +1032,7 @@ class PropertiesPanel extends StatelessWidget {
             Expanded(child: Text(v, style: AppText.ui(size: 12.5, color: Pal.inkSoft))),
           ]),
         ),
+      ]),
     ];
   }
 }
@@ -1150,3 +1173,68 @@ String _furnishStyle = 'skandi';
 void _snack(BuildContext context, String msg) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 6)));
+
+
+/// Skupina postavki projekta: naslov s ikonom i jednim retkom objašnjenja; klik je otvara ili zatvara.
+class _SettingsGroup extends StatefulWidget {
+  const _SettingsGroup({super.key, required this.id, required this.icon, required this.title, required this.sub, required this.kids});
+  final String id;
+  final IconData icon;
+  final String title, sub;
+  final List<Widget> kids;
+
+  /// Otvorene skupine (pamte se dok je aplikacija otvorena).
+  static final Set<String> open = {};
+
+  @override
+  State<_SettingsGroup> createState() => _SettingsGroupState();
+}
+
+class _SettingsGroupState extends State<_SettingsGroup> {
+  @override
+  Widget build(BuildContext context) {
+    final open = _SettingsGroup.open.contains(widget.id);
+    final kids = widget.kids;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      decoration: BoxDecoration(
+        color: open ? Colors.white : Pal.paper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: open ? Pal.accent.withAlpha(90) : Pal.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => open ? _SettingsGroup.open.remove(widget.id) : _SettingsGroup.open.add(widget.id)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: Pal.accent.withAlpha(24), borderRadius: BorderRadius.circular(8)),
+                child: Icon(widget.icon, size: 19, color: Pal.accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.title, style: AppText.ui(size: 13.5, weight: FontWeight.w700)),
+                  Text(widget.sub, style: AppText.ui(size: 11.5, color: Pal.muted, height: 1.3)),
+                ]),
+              ),
+              Icon(open ? Icons.expand_less : Icons.expand_more, color: Pal.muted),
+            ]),
+          ),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < kids.length; i++)
+                if (!(i == 0 && kids[i] is SectionTitle)) kids[i],
+            ]),
+          ),
+      ]),
+    );
+  }
+}

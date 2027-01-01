@@ -691,7 +691,7 @@ class _EditorPageState extends State<EditorPage> {
         Positioned.fill(child: PlanEditor(key: editorKey, c: c, onEmptyAction: _emptyAction, zoom: zoom)),
         Positioned(left: 12, top: 12, bottom: 64, child: Align(alignment: Alignment.topLeft, child: _ToolDock(c: c, onCancel: () => editorKey.currentState?.cancelTool()))),
         Positioned(left: 12, bottom: 12, child: _ZoomControls(editorKey: editorKey, zoom: zoom, c: c)),
-        Positioned(bottom: 64, left: 72, right: 12, child: Center(child: _ToolHint(c: c))),
+        Positioned(bottom: 64, left: 86, right: 12, child: Center(child: _ToolHint(c: c))),
         Positioned(right: 12, top: 12, child: IgnorePointer(child: _NorthArrow(deg: c.plan.site.north))),
         if (c.plan.isEmpty && c.plan.image == null && c.tool == Tool.select)
           Positioned.fill(
@@ -813,34 +813,53 @@ class _ToolDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget t(Tool tool, IconData icon, String tip) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 1),
-          child: IconBtn(
-            icon: icon,
-            tooltip: tip,
-            active: c.tool == tool,
-            onTap: () {
-              onCancel();
-              c.setTool(tool);
-            },
+    // alat = ikona + kratki natpis ispod (da se odmah vidi što je što); puni opis u oblačiću
+    Widget t(Tool tool, IconData icon, String label, String tip) {
+      final on = c.tool == tool;
+      return Tooltip(
+        message: tip,
+        waitDuration: const Duration(milliseconds: 400),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            onCancel();
+            c.setTool(tool);
+          },
+          child: Container(
+            width: 62,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(color: on ? Pal.accent : null, borderRadius: BorderRadius.circular(8)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 20, color: on ? Colors.white : Pal.inkSoft),
+              const SizedBox(height: 2),
+              Text(label, textAlign: TextAlign.center, style: AppText.ui(size: 10.5, weight: FontWeight.w600, color: on ? Colors.white : Pal.inkSoft)),
+            ]),
           ),
+        ),
+      );
+    }
+
+    Widget cap(String text) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 2),
+          child: Text(text, style: AppText.ui(size: 9.5, weight: FontWeight.w700, color: Pal.muted)),
         );
     // na niskom prozoru se traka alata lista (kotačić ili povlačenje)
     return FloatPanel(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        t(Tool.select, Icons.near_me_outlined, 'Odabir i pomicanje  V'),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 3), child: SizedBox(width: 24, child: Divider())),
-        t(Tool.room, Icons.crop_square, 'Prostorija: povuci pravokutnik  R'),
-        t(Tool.wall, Icons.polyline_outlined, 'Zidovi: klik po klik, upiši duljinu  W'),
-        t(Tool.door, Icons.door_front_door_outlined, 'Vrata: klikni na zid  D'),
-        t(Tool.window, Icons.window_outlined, 'Prozor: klikni na zid  P'),
-        t(Tool.balcony, Icons.balcony_outlined, 'Balkonska vrata: klikni na zid'),
-        t(Tool.passage, Icons.space_bar, 'Prolaz bez vrata: klikni na zid'),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 3), child: SizedBox(width: 24, child: Divider())),
-        t(Tool.measure, Icons.straighten, 'Mjerenje udaljenosti  M'),
-        t(Tool.note, Icons.sticky_note_2_outlined, 'Bilješka na tlocrtu  N'),
-        t(Tool.section, Icons.vertical_split_outlined, 'Presjek kuće: dvije točke  S'),
-        if (c.plan.image != null) t(Tool.calibrate, Icons.photo_size_select_small, 'Mjerilo nacrta'),
+        t(Tool.select, Icons.near_me_outlined, 'Odaberi', 'Odabir i pomicanje: klikni zid, prostoriju ili namještaj  V'),
+        cap('Crtaj'),
+        t(Tool.room, Icons.crop_square, 'Soba', 'Prostorija: povuci pravokutnik, zidovi se naprave sami  R'),
+        t(Tool.wall, Icons.polyline_outlined, 'Zid', 'Zidovi: klik po klik, upiši duljinu i Enter  W'),
+        cap('Dodaj'),
+        t(Tool.door, Icons.door_front_door_outlined, 'Vrata', 'Vrata: klikni na zid  D'),
+        t(Tool.window, Icons.window_outlined, 'Prozor', 'Prozor: klikni na zid  P'),
+        t(Tool.balcony, Icons.balcony_outlined, 'Balkonska\nvrata', 'Balkonska vrata: klikni na vanjski zid'),
+        t(Tool.passage, Icons.space_bar, 'Prolaz', 'Prolaz bez vrata: klikni na zid'),
+        cap('Alati'),
+        t(Tool.measure, Icons.straighten, 'Mjeri', 'Mjerenje udaljenosti između dvije točke  M'),
+        t(Tool.note, Icons.sticky_note_2_outlined, 'Bilješka', 'Bilješka (papirić s tekstom) na tlocrtu  N'),
+        t(Tool.section, Icons.vertical_split_outlined, 'Presjek', 'Presjek kuće: klikni dvije točke kroz kuću  S'),
+        if (c.plan.image != null) t(Tool.calibrate, Icons.photo_size_select_small, 'Mjerilo', 'Mjerilo nacrta: dvije točke poznate udaljenosti'),
       ])),
     );
   }
