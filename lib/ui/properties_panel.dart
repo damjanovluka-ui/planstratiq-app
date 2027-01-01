@@ -944,7 +944,7 @@ class PropertiesPanel extends StatelessWidget {
       ],
       const SizedBox(height: 12),
       Row(children: [
-        stat(fmtM2(st.netArea), 'stambena površina'),
+        stat(fmtM2(st.netArea), 'površina'),
         const SizedBox(width: 6),
         stat('${st.rooms.length}', 'prostorija'),
         const SizedBox(width: 6),
